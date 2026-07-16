@@ -1,0 +1,546 @@
+<?php
+/**
+ * In-editor language switcher — Gutenberg tabs + classic editor fallback.
+ *
+ * @package WPOpenTranslate
+ */
+
+namespace WPOpenTranslate;
+
+/**
+ * Editor class.
+ */
+class Editor
+{
+
+    /**
+     * Languages instance.
+     *
+     * @var Languages
+     */
+    private $languages;
+
+    /**
+     * String store instance.
+     *
+     * @var String_Store
+     */
+    private $store;
+
+    /**
+     * Rewrite instance.
+     *
+     * @var Rewrite
+     */
+    private $rewrite;
+
+    /**
+     * Constructor.
+     */
+    public function __construct()
+    {
+        $this->languages = Core::instance()->get_module('languages');
+        $this->store = Core::instance()->get_module('string_store');
+        $this->rewrite = Core::instance()->get_module('rewrite');
+
+        // Gutenberg: plugin script + REST endpoints.
+        add_action('enqueue_block_editor_assets', array($this, 'enqueue_gutenberg_assets'));
+
+        // Classic editor: metabox fallback.
+        add_action('add_meta_boxes', array($this, 'add_classic_metabox'));
+
+        // Save translations on post save (classic editor fallback).
+        add_action('save_post', array($this, 'save_translations'), 20, 2);
+
+        // Register REST routes for content swap.
+        add_action('rest_api_init', array($this, 'register_content_routes'));
+    }
+
+    /**
+     * Register REST routes for post content translation.
+     */
+    public function register_content_routes()
+    {
+        // GET — load translated content for a post in a specific language.
+        register_rest_route(
+                'wpot/v1',
+                '/post-content/(?P<post_id>\d+)',
+                array(
+                        'methods' => 'GET',
+                        'callback' => array($this, 'rest_get_post_content'),
+                        'permission_callback' => function () {
+                            return current_user_can('edit_posts');
+                        },
+                        'args' => array(
+                                'language_id' => array(
+                                        'type' => 'integer',
+                                        'required' => true,
+                                ),
+                        ),
+                )
+        );
+
+        // POST — save translated content for a post in a specific language.
+        register_rest_route(
+                'wpot/v1',
+                '/post-content/(?P<post_id>\d+)',
+                array(
+                        'methods' => 'POST',
+                        'callback' => array($this, 'rest_save_post_content'),
+                        'permission_callback' => function () {
+                            return current_user_can('edit_posts');
+                        },
+                        'args' => array(
+                                'language_id' => array(
+                                        'type' => 'integer',
+                                        'required' => true,
+                                ),
+                                'title' => array(
+                                        'type' => 'string',
+                                        'required' => false,
+                                ),
+                                'content' => array(
+                                        'type' => 'string',
+                                        'required' => false,
+                                ),
+                                'excerpt' => array(
+                                        'type' => 'string',
+                                        'required' => false,
+                                ),
+                                'blocks' => array(
+                                        'type' => 'array',
+                                        'required' => false,
+                                ),
+                        ),
+                )
+        );
+    }
+
+    /**
+     * GET — load translated post content.
+     *
+     * @param \WP_REST_Request $request Request.
+     * @return \WP_REST_Response
+     */
+    public function rest_get_post_content($request)
+    {
+        $post_id = (int)$request->get_param('post_id');
+        $language_id = (int)$request->get_param('language_id');
+
+        $post = get_post($post_id);
+        if (!$post) {
+            return new \WP_REST_Response(array('error' => 'Post not found'), 404);
+        }
+
+        if (!$this->languages) {
+            return new \WP_REST_Response(array('error' => 'Languages module unavailable'), 500);
+        }
+
+        $default = $this->languages->get_default();
+        if (!$default) {
+            return new \WP_REST_Response(array('error' => 'No default language'), 500);
+        }
+
+        // Default language — return the real post data.
+        if ((int)$language_id === (int)$default->id) {
+            return new \WP_REST_Response(
+                    array(
+                            'language_id' => $default->id,
+                            'is_default' => true,
+                            'title' => $post->post_title,
+                            'content' => $post->post_content,
+                            'excerpt' => $post->post_excerpt,
+                            'slug' => $post->post_name,
+                    ),
+                    200
+            );
+        }
+
+        // Non-default language — fetch translations.
+        $translated_title = '';
+        $translated_content = '';
+        $translated_excerpt = '';
+        $translated_slug = '';
+
+        if ($this->store) {
+            $translated_title = $this->store->get_translation($post->post_title, 'post:' . $post_id . ':title');
+            $translated_excerpt = $this->store->get_translation($post->post_excerpt, 'post:' . $post_id . ':excerpt');
+
+            // Content is stored as blocks/text. Try block-level translations first.
+            $translated_content = $this->store->get_translation($post->post_content, 'post:' . $post_id . ':content');
+        }
+
+        if ($this->rewrite) {
+            $translated_slug = $this->rewrite->get_translated_slug($post_id, $post->post_type, $language_id);
+        }
+
+        return new \WP_REST_Response(
+                array(
+                        'language_id' => $language_id,
+                        'is_default' => false,
+                        'title' => $translated_title ?: '',
+                        'content' => $translated_content ?: '',
+                        'excerpt' => $translated_excerpt ?: '',
+                        'slug' => $translated_slug ?: '',
+                    // Fallback fields for when no translation exists yet.
+                        'default_title' => $post->post_title,
+                        'default_content' => $post->post_content,
+                        'default_excerpt' => $post->post_excerpt,
+                        'default_slug' => $post->post_name,
+                ),
+                200
+        );
+    }
+
+    /**
+     * POST — save translated post content.
+     *
+     * @param \WP_REST_Request $request Request.
+     * @return \WP_REST_Response
+     */
+    public function rest_save_post_content($request)
+    {
+        $post_id = (int)$request->get_param('post_id');
+        $language_id = (int)$request->get_param('language_id');
+
+        $post = get_post($post_id);
+        if (!$post) {
+            return new \WP_REST_Response(array('error' => 'Post not found'), 404);
+        }
+
+        if (!current_user_can('edit_post', $post_id)) {
+            return new \WP_REST_Response(array('error' => 'Permission denied'), 403);
+        }
+
+        if (!$this->store || !$this->languages) {
+            return new \WP_REST_Response(array('error' => 'Core modules unavailable'), 500);
+        }
+
+        $default = $this->languages->get_default();
+        if (!$default) {
+            return new \WP_REST_Response(array('error' => 'No default language'), 500);
+        }
+
+        // Saving the default language content is handled by normal post save.
+        if ((int)$language_id === (int)$default->id) {
+            return new \WP_REST_Response(array('success' => true, 'message' => 'Default language saved via standard post flow.'), 200);
+        }
+
+        $saved = array();
+
+        // Save title.
+        $title = $request->get_param('title');
+        if (null !== $title) {
+            $string = $this->store->find_or_create_string($post->post_title, 'post:' . $post_id . ':title', 'content', $post_id);
+            if ($string) {
+                $this->store->translate($string->id, $language_id, sanitize_text_field($title), 'translated');
+                $saved[] = 'title';
+            }
+        }
+
+        // Save content.
+        $content = $request->get_param('content');
+        if (null !== $content) {
+            if (!empty($post->post_content) && $content !== $post->post_content) {
+                $string = $this->store->find_or_create_string($post->post_content, 'post:' . $post_id . ':content', 'content', $post_id);
+                if ($string) {
+                    $this->store->translate($string->id, $language_id, wp_kses_post($content), 'translated');
+                    $saved[] = 'content';
+                }
+            }
+        }
+
+        // Save excerpt.
+        $excerpt = $request->get_param('excerpt');
+        if (null !== $excerpt) {
+            $string = $this->store->find_or_create_string($post->post_excerpt, 'post:' . $post_id . ':excerpt', 'content', $post_id);
+            if ($string) {
+                $this->store->translate($string->id, $language_id, sanitize_textarea_field($excerpt), 'translated');
+                $saved[] = 'excerpt';
+            }
+        }
+
+        // Save slug.
+        $slug = $request->get_param('slug');
+        if (null !== $slug && $this->rewrite) {
+            $this->rewrite->set_translated_slug($post_id, $post->post_type, $language_id, sanitize_title($slug));
+            $saved[] = 'slug';
+        }
+
+        return new \WP_REST_Response(
+                array(
+                        'success' => true,
+                        'saved' => $saved,
+                ),
+                200
+        );
+    }
+
+    /**
+     * Enqueue Gutenberg plugin script.
+     */
+    public function enqueue_gutenberg_assets()
+    {
+        $languages = $this->languages ? $this->languages->get_active() : array();
+        $default = $this->languages ? $this->languages->get_default() : null;
+
+        if (count($languages) < 2) {
+            return;
+        }
+
+        $screen = get_current_screen();
+        if (!$screen || !$screen->is_block_editor()) {
+            return;
+        }
+
+        // Skip site editor — our dependencies (wp-editor, wp-edit-post) are
+        // post-editor modules that don't exist in the site editor context.
+        // Loading them here causes "import maps cannot be used after module
+        // loading has started" errors in WordPress 6.9+.
+        if ($screen->base === 'site-editor') {
+            return;
+        }
+
+        wp_enqueue_script(
+                'wpot-gutenberg-switcher',
+                WPOT_URL . 'assets/js/gutenberg-language-switcher.js',
+                array('wp-plugins', 'wp-element', 'wp-components', 'wp-data', 'wp-edit-post', 'wp-block-editor', 'wp-editor', 'wp-api-fetch', 'wp-i18n', 'wp-hooks'),
+                WPOT_VERSION,
+                true
+        );
+
+        wp_localize_script(
+                'wpot-gutenberg-switcher',
+                'wpotEditorData',
+                array(
+                        'postId' => get_the_ID(),
+                        'defaultLangId' => $default ? (int)$default->id : 0,
+                        'defaultLangCode' => $default ? $default->code : '',
+                        'languages' => array_map(
+                                function ($lang) use ($default) {
+                                    return array(
+                                            'id' => (int)$lang->id,
+                                            'code' => $lang->code,
+                                            'name' => $lang->name,
+                                            'isDefault' => $default && (int)$lang->id === (int)$default->id,
+                                    );
+                                },
+                                $languages
+                        ),
+                        'apiUrl' => rest_url('wpot/v1/'),
+                        'nonce' => wp_create_nonce('wp_rest'),
+                )
+        );
+
+        wp_enqueue_style(
+                'wpot-gutenberg-switcher',
+                WPOT_URL . 'assets/css/gutenberg-switcher.css',
+                array('wp-edit-post'),
+                WPOT_VERSION
+        );
+    }
+
+    /**
+     * Add classic editor metabox with translation fields.
+     */
+    public function add_classic_metabox()
+    {
+        $languages = $this->languages ? $this->languages->get_active() : array();
+        if (count($languages) < 2) {
+            return;
+        }
+
+        $post_types = get_post_types(array('public' => true), 'names');
+        foreach ($post_types as $post_type) {
+            // Skip post types that use the block editor — tabs handle translations there.
+            if (use_block_editor_for_post_type($post_type)) {
+                continue;
+            }
+            add_meta_box(
+                    'wpot-translations',
+                    __('Translations — OpenTranslate', 'wp-opentranslate'),
+                    array($this, 'render_classic_metabox'),
+                    $post_type,
+                    'normal',
+                    'high'
+            );
+        }
+    }
+
+    /**
+     * Render classic editor metabox.
+     *
+     * @param \WP_Post $post Post object.
+     */
+    public function render_classic_metabox($post)
+    {
+        $languages = $this->languages->get_active();
+        $default = $this->languages->get_default();
+
+        if (empty($languages)) {
+            return;
+        }
+
+        wp_nonce_field('wpot_save_translations', 'wpot_translations_nonce');
+
+        // Build language tabs.
+        $non_default = array_filter($languages, function ($lang) use ($default) {
+            return !$default || (int)$lang->id !== (int)$default->id;
+        });
+
+        echo '<div class="wpot-classic-translations">';
+        echo '<div class="wpot-lang-tabs">';
+
+        $first = true;
+        foreach ($non_default as $lang) {
+            $active_class = $first ? ' wpot-tab-active' : '';
+            echo '<button type="button" class="wpot-lang-tab' . $active_class . '" data-lang-id="' . esc_attr($lang->id) . '">';
+            echo esc_html($lang->name);
+            echo '</button>';
+            $first = false;
+        }
+
+        echo '</div>';
+
+        // Translation fields per language.
+        echo '<div class="wpot-lang-panels">';
+        $first = true;
+        foreach ($non_default as $lang) {
+            $panel_style = $first ? '' : ' style="display:none;"';
+
+            // Get existing translations.
+            $translated_title = '';
+            $translated_content = '';
+            $translated_excerpt = '';
+
+            if ($this->store) {
+                $translated_title = $this->store->get_translation($post->post_title, 'post:' . $post->ID . ':title');
+                $translated_excerpt = $this->store->get_translation($post->post_excerpt, 'post:' . $post->ID . ':excerpt');
+                $translated_content = $this->store->get_translation($post->post_content, 'post:' . $post->ID . ':content');
+            }
+
+            echo '<div class="wpot-lang-panel" data-lang-id="' . esc_attr($lang->id) . '"' . $panel_style . '>';
+
+            // Title.
+            echo '<p>';
+            echo '<label><strong>' . esc_html__('Title', 'wp-opentranslate') . '</strong></label><br>';
+            echo '<input type="text" class="widefat wpot-classic-trans-field" ';
+            echo 'name="wpot_translations[' . esc_attr($lang->id) . '][title]" ';
+            echo 'value="' . esc_attr($translated_title ?? '') . '" ';
+            echo 'data-lang-id="' . esc_attr($lang->id) . '" ';
+            echo 'data-field="title">';
+            echo '</p>';
+
+            // Content.
+            echo '<p>';
+            echo '<label><strong>' . esc_html__('Content', 'wp-opentranslate') . '</strong></label><br>';
+            echo '<textarea class="widefat wpot-classic-trans-field" rows="12" ';
+            echo 'name="wpot_translations[' . esc_attr($lang->id) . '][content]" ';
+            echo 'data-lang-id="' . esc_attr($lang->id) . '" ';
+            echo 'data-field="content">';
+            echo esc_textarea($translated_content ?? '');
+            echo '</textarea>';
+            echo '</p>';
+
+            // Excerpt.
+            echo '<p>';
+            echo '<label><strong>' . esc_html__('Excerpt', 'wp-opentranslate') . '</strong></label><br>';
+            echo '<textarea class="widefat wpot-classic-trans-field" rows="3" ';
+            echo 'name="wpot_translations[' . esc_attr($lang->id) . '][excerpt]" ';
+            echo 'data-lang-id="' . esc_attr($lang->id) . '" ';
+            echo 'data-field="excerpt">';
+            echo esc_textarea($translated_excerpt ?? '');
+            echo '</textarea>';
+            echo '</p>';
+
+            echo '</div>';
+            $first = false;
+        }
+        echo '</div>';
+        echo '</div>';
+
+        // Tab switching JS.
+        ?>
+        <script>
+            (function () {
+                document.querySelectorAll('.wpot-lang-tab').forEach(function (tab) {
+                    tab.addEventListener('click', function () {
+                        var langId = this.dataset.langId;
+                        document.querySelectorAll('.wpot-lang-tab').forEach(function (t) {
+                            t.classList.remove('wpot-tab-active');
+                        });
+                        this.classList.add('wpot-tab-active');
+                        document.querySelectorAll('.wpot-lang-panel').forEach(function (p) {
+                            p.style.display = p.dataset.langId === langId ? '' : 'none';
+                        });
+                    });
+                });
+            })();
+        </script>
+        <?php
+    }
+
+    /**
+     * Save translations from classic editor metabox.
+     *
+     * @param int $post_id Post ID.
+     * @param \WP_Post $post Post object.
+     */
+    public function save_translations($post_id, $post)
+    {
+        // Only for classic editor (not Gutenberg).
+        if (isset($_POST['wpot_translations_nonce']) &&
+                wp_verify_nonce(sanitize_key($_POST['wpot_translations_nonce']), 'wpot_save_translations')) {
+
+            if (!current_user_can('edit_post', $post_id)) {
+                return;
+            }
+
+            if (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
+                return;
+            }
+
+            if (!isset($_POST['wpot_translations']) || !is_array($_POST['wpot_translations'])) {
+                return;
+            }
+
+            if (!$this->store) {
+                return;
+            }
+
+            foreach ($_POST['wpot_translations'] as $lang_id => $fields) {
+                $lang_id = (int)$lang_id;
+
+                // Save title.
+                if (!empty($fields['title']) && !empty($post->post_title)) {
+                    $string = $this->store->find_or_create_string($post->post_title, 'post:' . $post_id . ':title', 'content', $post_id);
+                    if ($string) {
+                        $this->store->translate($string->id, $lang_id, sanitize_text_field(wp_unslash($fields['title'])), 'translated');
+                    }
+                }
+
+                // Save content.
+                if (!empty($fields['content']) && !empty($post->post_content)) {
+                    $string = $this->store->find_or_create_string($post->post_content, 'post:' . $post_id . ':content', 'content', $post_id);
+                    if ($string) {
+                        $this->store->translate($string->id, $lang_id, wp_kses_post(wp_unslash($fields['content'])), 'translated');
+                    }
+                }
+
+                // Save excerpt.
+                if (!empty($fields['excerpt']) && !empty($post->post_excerpt)) {
+                    $string = $this->store->find_or_create_string($post->post_excerpt, 'post:' . $post_id . ':excerpt', 'content', $post_id);
+                    if ($string) {
+                        $this->store->translate($string->id, $lang_id, sanitize_textarea_field(wp_unslash($fields['excerpt'])), 'translated');
+                    }
+                }
+            }
+        }
+
+        // Always re-extract strings from post content (for both editors).
+        $extractor = Core::instance()->get_module('string_extractor');
+        if ($extractor) {
+            $extractor->extract_from_post($post_id, $post, true);
+        }
+    }
+}

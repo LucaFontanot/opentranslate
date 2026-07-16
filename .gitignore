@@ -1,0 +1,14 @@
+vendor
+wp
+composer.lock
+node_modules
+package-lock.json
+.env
+.env.local
+.DS_Store
+.idea
+.vscode
+*.log
+build
+dist
+composer.phar

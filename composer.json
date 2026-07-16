@@ -1,0 +1,29 @@
+{
+    "name": "opentranslate/wp-opentranslate",
+    "description": "Unlimited free multilingual translations for WordPress — visual editor, string-based architecture, no content duplication, complete SEO support.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "authors": [
+        {
+            "name": "OpenTranslate Contributors",
+            "homepage": "https://opentranslate.org"
+        }
+    ],
+    "require": {
+        "php": ">=7.4"
+    },
+    "require-dev": {
+        "wp-coding-standards/wpcs": "^3.0",
+        "phpcompatibility/phpcompatibility-wp": "^2.1",
+        "dealerdirect/phpcodesniffer-composer-installer": "^1.0"
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
+        }
+    },
+    "scripts": {
+        "lint": "phpcs --standard=WordPress .",
+        "lint:fix": "phpcbf --standard=WordPress ."
+    }
+}

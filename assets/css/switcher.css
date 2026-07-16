@@ -1,0 +1,61 @@
+/**
+ * WP OpenTranslate — Language Switcher Styles
+ */
+
+.wpot-language-switcher {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.wpot-language-switcher li {
+	display: inline-block;
+	margin: 0;
+	padding: 0;
+}
+
+.wpot-language-switcher a {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	text-decoration: none;
+	padding: 4px 8px;
+	border-radius: 3px;
+	color: inherit;
+	transition: background-color 0.15s;
+}
+
+.wpot-language-switcher a:hover {
+	background-color: rgba(0, 0, 0, 0.05);
+}
+
+.wpot-language-switcher a.active {
+	font-weight: 600;
+	background-color: rgba(0, 0, 0, 0.08);
+}
+
+.wpot-language-switcher img {
+	width: 18px;
+	height: 12px;
+	object-fit: cover;
+	border-radius: 1px;
+}
+
+/* Select/dropdown style */
+.wpot-language-switcher select {
+	padding: 4px 8px;
+	border: 1px solid #ccc;
+	border-radius: 3px;
+	font-size: 14px;
+	background: #fff;
+}
+
+/* Vertical layout */
+.wpot-language-switcher.wpot-vertical {
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+}
