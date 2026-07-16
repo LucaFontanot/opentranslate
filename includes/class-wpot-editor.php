@@ -163,11 +163,27 @@ class Editor
         $translated_slug = '';
 
         if ($this->store) {
-            $translated_title = $this->store->get_translation($post->post_title, 'post:' . $post_id . ':title');
-            $translated_excerpt = $this->store->get_translation($post->post_excerpt, 'post:' . $post_id . ':excerpt');
+            // Pass explicit language_id so translations are loaded for the
+            // requested language, not the currently detected one (which may
+            // be the default language in admin / REST contexts).
+            $translated_title = $this->store->get_translation(
+                $post->post_title,
+                'post:' . $post_id . ':title',
+                $language_id
+            );
+            $translated_excerpt = $this->store->get_translation(
+                $post->post_excerpt,
+                'post:' . $post_id . ':excerpt',
+                $language_id
+            );
 
-            // Content is stored as blocks/text. Try block-level translations first.
-            $translated_content = $this->store->get_translation($post->post_content, 'post:' . $post_id . ':content');
+            // Apply per-string translations to the original post content.
+            if (!empty($post->post_content)) {
+                $translated_content = $this->store->apply_translations(
+                    $post->post_content,
+                    $language_id
+                );
+            }
         }
 
         if ($this->rewrite) {
@@ -230,7 +246,7 @@ class Editor
 
         // Save title.
         $title = $request->get_param('title');
-        if (null !== $title) {
+        if (null !== $title && !empty($post->post_title)) {
             $string = $this->store->find_or_create_string($post->post_title, 'post:' . $post_id . ':title', 'content', $post_id);
             if ($string) {
                 $this->store->translate($string->id, $language_id, sanitize_text_field($title), 'translated');
@@ -238,21 +254,17 @@ class Editor
             }
         }
 
-        // Save content.
+        // Save content — extract individual strings from the translated blocks
+        // so the frontend translate_block filter can match and replace them.
         $content = $request->get_param('content');
-        if (null !== $content) {
-            if (!empty($post->post_content) && $content !== $post->post_content) {
-                $string = $this->store->find_or_create_string($post->post_content, 'post:' . $post_id . ':content', 'content', $post_id);
-                if ($string) {
-                    $this->store->translate($string->id, $language_id, wp_kses_post($content), 'translated');
-                    $saved[] = 'content';
-                }
-            }
+        if (null !== $content && !empty($post->post_content)) {
+            $this->save_content_translations($post_id, $post->post_content, $content, $language_id);
+            $saved[] = 'content';
         }
 
         // Save excerpt.
         $excerpt = $request->get_param('excerpt');
-        if (null !== $excerpt) {
+        if (null !== $excerpt && !empty($post->post_excerpt)) {
             $string = $this->store->find_or_create_string($post->post_excerpt, 'post:' . $post_id . ':excerpt', 'content', $post_id);
             if ($string) {
                 $this->store->translate($string->id, $language_id, sanitize_textarea_field($excerpt), 'translated');
@@ -274,6 +286,157 @@ class Editor
                 ),
                 200
         );
+    }
+
+    /**
+     * Save individual string translations extracted from translated content.
+     *
+     * Parses both original and translated content into blocks, extracts text
+     * nodes from each, then pairs them up by position and saves per-string
+     * translations. This matches the context scheme used by String_Extractor
+     * so the frontend translate_block filter can find and replace them.
+     *
+     * @param int    $post_id            Post ID.
+     * @param string $original_content   Original (default language) post_content.
+     * @param string $translated_content Translated post_content.
+     * @param int    $language_id        Target language ID.
+     */
+    private function save_content_translations($post_id, $original_content, $translated_content, $language_id)
+    {
+        // Ensure original strings are registered.
+        $extractor = Core::instance()->get_module('string_extractor');
+        if ($extractor) {
+            $extractor->extract_from_content($original_content, $post_id);
+        }
+
+        // Parse both contents into blocks.
+        $original_blocks = parse_blocks($original_content);
+        $translated_blocks = parse_blocks($translated_content);
+
+        // Extract text nodes from both, preserving position order.
+        $original_texts = $this->extract_block_texts($original_blocks, $post_id);
+        $translated_texts = $this->extract_block_texts($translated_blocks, $post_id);
+
+        // Pair by position and save translations.
+        $count = min(count($original_texts), count($translated_texts));
+        for ($i = 0; $i < $count; $i++) {
+            $orig = $original_texts[$i];
+            $trans = $translated_texts[$i];
+
+            if (empty($orig['text']) || empty($trans['text'])) {
+                continue;
+            }
+            if ($orig['text'] === $trans['text']) {
+                continue; // Not actually translated.
+            }
+
+            // Guard against URLs / code / very long values being stored.
+            if ($this->is_url_or_code($orig['text'])) {
+                continue;
+            }
+
+            $string = $this->store->find_or_create_string(
+                $orig['text'],
+                $orig['context'],
+                'content',
+                $post_id
+            );
+            if ($string) {
+                $this->store->translate($string->id, $language_id, $trans['text'], 'translated');
+            }
+        }
+    }
+
+    /**
+     * Recursively extract text nodes from blocks with their context strings.
+     *
+     * @param array  $blocks  Parsed blocks.
+     * @param int    $post_id Post ID.
+     * @return array Array of ['text' => string, 'context' => string].
+     */
+    private function extract_block_texts($blocks, $post_id)
+    {
+        $texts = array();
+
+        foreach ($blocks as $block) {
+            $block_name = $block['blockName'] ?? 'core/freeform';
+
+            // Extract from block attributes that contain text.
+            $attrs = $block['attrs'] ?? array();
+            foreach ($attrs as $key => $value) {
+                if (is_string($value) && !empty(trim($value)) && !$this->is_url_or_code($value)) {
+                    $texts[] = array(
+                        'text' => $value,
+                        'context' => 'post:' . $post_id . ':block:' . $block_name . ':' . $key,
+                    );
+                }
+            }
+
+            // Extract text nodes from innerHTML.
+            $inner_html = $block['innerHTML'] ?? '';
+            if (!empty($inner_html)) {
+                $extracted = $this->extract_text_nodes($inner_html);
+                foreach ($extracted as $i => $text) {
+                    $texts[] = array(
+                        'text' => $text,
+                        'context' => 'post:' . $post_id . ':block:' . $block_name . ':text:' . $i,
+                    );
+                }
+            }
+
+            // Recurse into inner blocks.
+            if (!empty($block['innerBlocks'])) {
+                $inner_texts = $this->extract_block_texts($block['innerBlocks'], $post_id);
+                $texts = array_merge($texts, $inner_texts);
+            }
+        }
+
+        return $texts;
+    }
+
+    /**
+     * Extract visible text nodes from HTML.
+     *
+     * @param string $html HTML string.
+     * @return array Array of text strings.
+     */
+    private function extract_text_nodes($html)
+    {
+        // Strip script and style tags along with their contents.
+        $html = preg_replace('/<script\b[^>]*>(.*?)<\/script>/is', '', $html);
+        $html = preg_replace('/<style\b[^>]*>(.*?)<\/style>/is', '', $html);
+
+        // Strip remaining HTML tags.
+        $text = wp_strip_all_tags($html);
+
+        // Split on whitespace runs and filter.
+        $lines = preg_split('/[\r\n]+/', $text);
+        $results = array();
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if (!empty($line) && strlen($line) > 1) {
+                $results[] = $line;
+            }
+        }
+
+        return $results;
+    }
+
+    /**
+     * Check if a string looks like a URL or code (skip these).
+     *
+     * @param string $value String to check.
+     * @return bool
+     */
+    private function is_url_or_code($value)
+    {
+        if (preg_match('/^(https?:\/\/|#|\.\/|\.\.\/|\{|\}|function\s*\(|<[a-z]+)/i', trim($value))) {
+            return true;
+        }
+        if (strlen($value) > 500) {
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -414,9 +577,9 @@ class Editor
             $translated_excerpt = '';
 
             if ($this->store) {
-                $translated_title = $this->store->get_translation($post->post_title, 'post:' . $post->ID . ':title');
-                $translated_excerpt = $this->store->get_translation($post->post_excerpt, 'post:' . $post->ID . ':excerpt');
-                $translated_content = $this->store->get_translation($post->post_content, 'post:' . $post->ID . ':content');
+                $translated_title = $this->store->get_translation($post->post_title, 'post:' . $post->ID . ':title', $lang->id);
+                $translated_excerpt = $this->store->get_translation($post->post_excerpt, 'post:' . $post->ID . ':excerpt', $lang->id);
+                $translated_content = $this->store->apply_translations($post->post_content, $lang->id);
             }
 
             echo '<div class="wpot-lang-panel" data-lang-id="' . esc_attr($lang->id) . '"' . $panel_style . '>';

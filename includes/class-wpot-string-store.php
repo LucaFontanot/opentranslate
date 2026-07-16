@@ -347,8 +347,11 @@ class String_Store
         }
 
         // Skip for default language — no translation needed.
+        // IMPORTANT: Do NOT cache the empty state (request_translations = array()).
+        // The current language may be detected later in the request (e.g. via
+        // URL prefix at parse_request), and caching an empty array here would
+        // prevent a reload once the language is known.
         if ($this->languages->is_default()) {
-            $this->request_translations = array();
             return;
         }
 
@@ -358,14 +361,14 @@ class String_Store
     /**
      * Get the translation for a given original text.
      *
-     * @param string $original_text Original text.
-     * @param string $context Context (default: '').
+     * @param string   $original_text Original text.
+     * @param string   $context       Context (default: '').
+     * @param int|null $language_id   Optional. Specific language ID to look up.
+     *                                When provided, bypasses current-language detection.
      * @return string|null Translated text or null if not available.
      */
-    public function get_translation($original_text, $context = '')
+    public function get_translation($original_text, $context = '', $language_id = null)
     {
-        $this->load_request_translations();
-
         $hash = md5($original_text . $context);
 
         // We need string_id to look up. Check a quick hash→ID map.
@@ -381,7 +384,83 @@ class String_Store
         }
 
         $string_id = $map[$hash];
+
+        // When a specific language is requested, load translations for that
+        // language directly — bypasses the current-language detection used
+        // by load_request_translations().
+        if (null !== $language_id) {
+            $translations = $this->cache->get_translations_for_language($language_id);
+            return $translations[$string_id] ?? null;
+        }
+
+        $this->load_request_translations();
         return $this->request_translations[$string_id] ?? null;
+    }
+
+    /**
+     * Apply all available translations for a given language to HTML content.
+     *
+     * Used by the Gutenberg editor REST endpoint to reconstruct translated
+     * post content from individually translated strings.
+     *
+     * @param string $html        Original HTML content.
+     * @param int    $language_id Target language ID.
+     * @return string HTML with translations applied.
+     */
+    public function apply_translations($html, $language_id)
+    {
+        $translations = $this->cache->get_translations_for_language($language_id);
+        if (empty($translations)) {
+            return $html;
+        }
+
+        $map = $this->cache->get('string_map', array());
+        if (empty($map)) {
+            return $html;
+        }
+
+        global $wpdb;
+        $strings_table = $wpdb->prefix . 'wpot_strings';
+
+        // Build replacement map: original_text => translated_text.
+        $replacements = array();
+
+        foreach ($translations as $string_id => $translated_text) {
+            if (empty($translated_text)) {
+                continue;
+            }
+
+            // Use a static cache for string details within this request.
+            static $string_details = array();
+            if (!isset($string_details[$string_id])) {
+                // phpcs:ignore WordPress.DB.PreparedSQL
+                $string_details[$string_id] = $wpdb->get_row(
+                    $wpdb->prepare(
+                        "SELECT original_text, context FROM {$strings_table} WHERE id = %d",
+                        $string_id
+                    )
+                );
+            }
+
+            $detail = $string_details[$string_id];
+            if ($detail && !empty($detail->original_text)) {
+                // Only replace if the string actually appears in the HTML.
+                if (false !== strpos($html, $detail->original_text)) {
+                    $replacements[$detail->original_text] = $translated_text;
+                }
+            }
+        }
+
+        // Sort by length descending to avoid partial replacements.
+        uksort($replacements, function ($a, $b) {
+            return strlen($b) - strlen($a);
+        });
+
+        foreach ($replacements as $original => $translated) {
+            $html = str_replace($original, $translated, $html);
+        }
+
+        return $html;
     }
 
     /**
