@@ -323,7 +323,7 @@ class Languages
         // directly from there.
         global $wp;
         $url_lang = isset($wp->query_vars['wpot_lang']) ? $wp->query_vars['wpot_lang'] : '';
-        if (!$url_lang) {
+        if (!$url_lang && isset($GLOBALS['wp_query']) && $GLOBALS['wp_query'] instanceof \WP_Query) {
             // Fallback: later in the request lifecycle (e.g. when called
             // via get_current() from template_redirect), $wp_query is
             // already populated so get_query_var() works fine.

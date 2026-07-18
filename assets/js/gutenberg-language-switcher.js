@@ -37,13 +37,66 @@
 	// Snapshot the original default content at page load, before any tab
 	// switches modify the editor state. This is the source of truth for
 	// what WordPress should persist as post_content.
+	//
+	// NOTE: This snapshot may be empty if the editor store is not yet
+	// initialized when the script loads (observed in WP 7.0+).  Do NOT
+	// rely on it as the primary source — ensureDefaultContent() fetches
+	// from the REST API when the snapshot is empty.
 	var originalPost = {
 		title: wp.data.select('core/editor').getEditedPostAttribute('title') || '',
 		content: wp.data.select('core/editor').getEditedPostAttribute('content') || '',
 		excerpt: wp.data.select('core/editor').getEditedPostAttribute('excerpt') || '',
 		slug: wp.data.select('core/editor').getEditedPostSlug() || ''
 	};
-	contentCache[defaultLangId] = originalPost;
+
+	/**
+	 * Ensure default-language content is in the cache, fetching from the
+	 * REST API if necessary.  Returns a Promise that always resolves to a
+	 * valid content entry (or the originalPost snapshot as last resort).
+	 */
+	function ensureDefaultContent() {
+		var cached = contentCache[defaultLangId];
+		if (cached && cached.content) {
+			return Promise.resolve(cached);
+		}
+
+		// If the snapshot captured at page load is still valid, use it.
+		if (originalPost.content) {
+			contentCache[defaultLangId] = originalPost;
+			return Promise.resolve(originalPost);
+		}
+
+		// Snapshot was empty — fetch from the REST API.
+		var url = apiUrl + 'post-content/' + postId + '?language_id=' + defaultLangId;
+		return wp.apiFetch({ url: url, headers: { 'X-WP-Nonce': nonce } })
+			.then(function (resp) {
+				var entry = {
+					title: resp.title || '',
+					content: resp.content || '',
+					excerpt: resp.excerpt || '',
+					slug: resp.slug || ''
+				};
+				// If the API response is also empty, try reading the live
+				// editor state one more time (it may be ready by now).
+				if (!entry.content) {
+					entry.content = wp.data.select('core/editor').getEditedPostAttribute('content') || '';
+					entry.title = wp.data.select('core/editor').getEditedPostAttribute('title') || '';
+				}
+				contentCache[defaultLangId] = entry;
+				return entry;
+			})
+			.catch(function () {
+				// Last resort — try live editor state, then the snapshot.
+				var fallback = {
+					title: wp.data.select('core/editor').getEditedPostAttribute('title') || originalPost.title || '',
+					content: wp.data.select('core/editor').getEditedPostAttribute('content') || originalPost.content || '',
+					excerpt: wp.data.select('core/editor').getEditedPostAttribute('excerpt') || originalPost.excerpt || '',
+					slug: wp.data.select('core/editor').getEditedPostSlug() || originalPost.slug || ''
+				};
+				contentCache[defaultLangId] = fallback;
+				return fallback;
+			});
+	}
 
 	/**
 	 * Fetch translated content via REST.
@@ -51,13 +104,7 @@
 	 */
 	function fetchTranslation(langId) {
 		if (langId === defaultLangId) {
-			// Return the snapshot captured at page load — NOT live editor state,
-			// which may contain translated content after a tab switch.
-			if (contentCache[langId]) {
-				return Promise.resolve(contentCache[langId]);
-			}
-			// Fallback (should never happen): use originalPost.
-			return Promise.resolve(originalPost);
+			return ensureDefaultContent();
 		}
 
 		if (contentCache[langId]) {
@@ -77,19 +124,14 @@
 
 				// Fallback to default content for untranslated fields.
 				if (!entry.title || !entry.content) {
-					var defaultEntry = contentCache[defaultLangId] || originalPost;
-					if (!defaultEntry.title && !defaultEntry.content) {
-						defaultEntry = {
-							title: wp.data.select('core/editor').getEditedPostAttribute('title') || '',
-							content: wp.data.select('core/editor').getEditedPostAttribute('content') || '',
-							excerpt: wp.data.select('core/editor').getEditedPostAttribute('excerpt') || '',
-							slug: wp.data.select('core/editor').getEditedPostSlug() || ''
-						};
-					}
-					if (!entry.title) entry.title = defaultEntry.title;
-					if (!entry.content) entry.content = defaultEntry.content;
-					if (!entry.excerpt) entry.excerpt = defaultEntry.excerpt;
-					if (!entry.slug) entry.slug = defaultEntry.slug;
+					return ensureDefaultContent().then(function (defEntry) {
+						if (!entry.title) entry.title = defEntry.title;
+						if (!entry.content) entry.content = defEntry.content;
+						if (!entry.excerpt) entry.excerpt = defEntry.excerpt;
+						if (!entry.slug) entry.slug = defEntry.slug;
+						contentCache[langId] = entry;
+						return entry;
+					});
 				}
 
 				contentCache[langId] = entry;
@@ -97,9 +139,10 @@
 			})
 			.catch(function () {
 				// On error, use default content as fallback.
-				var defEntry = contentCache[defaultLangId] || originalPost;
-				contentCache[langId] = defEntry;
-				return defEntry;
+				return ensureDefaultContent().then(function (defEntry) {
+					contentCache[langId] = defEntry;
+					return defEntry;
+				});
 			});
 	}
 
@@ -223,6 +266,9 @@
 		// Sync module-level currentLangId with React state.
 		useEffect(function () {
 			setActiveLangId(currentLangId);
+			// Prime the default content cache so the apiFetch middleware
+			// always has valid default content when saving from a non-default tab.
+			ensureDefaultContent();
 		}, []);
 
 		// Inject tab bar between editor header and content.

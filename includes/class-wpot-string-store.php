@@ -340,6 +340,16 @@ class String_Store
             return;
         }
 
+        // Do not attempt language detection before parse_request has run.
+        // The URL prefix / subdomain is not yet parsed this early in the
+        // request lifecycle, so detect_language() would always fall through
+        // to the default and we would bail on the is_default() check below.
+        // Waiting costs nothing — the next gettext filter call after
+        // parse_request will trigger this method again and succeed.
+        if (!did_action('parse_request')) {
+            return;
+        }
+
         $current_lang = $this->languages->get_current();
         if (!$current_lang) {
             $this->request_translations = array();
