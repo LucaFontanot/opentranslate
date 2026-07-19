@@ -45,6 +45,23 @@ class String_Store
     private $request_translations = null;
 
     /**
+     * In-memory hash→string_id map, loaded once per request.
+     *
+     * Avoids 61 get_transient() calls to fetch the string_map when many
+     * gettext strings don't exist in the DB yet and the map stays empty.
+     *
+     * @var array|null
+     */
+    private $string_map = null;
+
+    /**
+     * Sentinel value for negative caching in string_cache (string not in DB).
+     *
+     * @var string
+     */
+    const NULL_SENTINEL = '__WPOT_NULL__';
+
+    /**
      * Constructor.
      */
     public function __construct()
@@ -214,7 +231,12 @@ class String_Store
         $cache_key = $hash . '|' . $context;
 
         if (isset($this->string_cache[$cache_key])) {
-            return $this->string_cache[$cache_key];
+            $cached = $this->string_cache[$cache_key];
+            // Negative cache: string was already looked up and doesn't exist.
+            if (self::NULL_SENTINEL === $cached) {
+                return null;
+            }
+            return $cached;
         }
 
         global $wpdb;
@@ -229,6 +251,9 @@ class String_Store
         );
         if ($result) {
             $this->string_cache[$cache_key] = $result;
+        } else {
+            // Negative cache: remember this string doesn't exist in DB.
+            $this->string_cache[$cache_key] = self::NULL_SENTINEL;
         }
         return $result;
     }
@@ -473,19 +498,25 @@ class String_Store
     {
         $hash = md5($original_text . $context);
 
-        // We need string_id to look up. Check a quick hash→ID map.
-        $map = $this->cache->get('string_map', array());
+        // Load the hash→string_id map once per request.  Without this
+        // request-level property, every get_translation() call hits
+        // Cache::get('string_map') → get_transient() → autoload check
+        // on wp_options, even when the map is empty because the string
+        // hasn't been recorded yet.
+        if (null === $this->string_map) {
+            $this->string_map = $this->cache->get('string_map', array());
+        }
 
-        if (!isset($map[$hash])) {
+        if (!isset($this->string_map[$hash])) {
             $string = $this->get_string_by_hash($hash, $context);
             if (!$string) {
                 return null;
             }
-            $map[$hash] = (int)$string->id;
-            $this->cache->set('string_map', $map, HOUR_IN_SECONDS);
+            $this->string_map[$hash] = (int)$string->id;
+            $this->cache->set('string_map', $this->string_map, HOUR_IN_SECONDS);
         }
 
-        $string_id = $map[$hash];
+        $string_id = $this->string_map[$hash];
 
         // When a specific language is requested, load translations for that
         // language directly — bypasses the current-language detection used
@@ -516,8 +547,10 @@ class String_Store
             return $html;
         }
 
-        $map = $this->cache->get('string_map', array());
-        if (empty($map)) {
+        if (null === $this->string_map) {
+            $this->string_map = $this->cache->get('string_map', array());
+        }
+        if (empty($this->string_map)) {
             return $html;
         }
 
@@ -648,9 +681,11 @@ class String_Store
             return $html;
         }
 
-        // Use the in-memory cache.
-        $map = $this->cache->get('string_map', array());
-        $str_ids = array_values($map);
+        // Use the request-level string map (loaded once, no transient hit).
+        if (null === $this->string_map) {
+            $this->string_map = $this->cache->get('string_map', array());
+        }
+        $str_ids = array_values($this->string_map);
 
         if (empty($str_ids) || empty($this->request_translations)) {
             return $html;

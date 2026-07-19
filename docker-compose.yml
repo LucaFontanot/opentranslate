@@ -26,5 +26,6 @@ services:
     volumes:
       - ./wp:/var/www/html
       - ./:/var/www/html/wp-content/plugins/wp-opentranslate
+      - ./uploads.ini:/usr/local/etc/php/conf.d/uploads.ini
 volumes:
   db_data:

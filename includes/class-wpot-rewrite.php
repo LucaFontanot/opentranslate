@@ -56,6 +56,17 @@ class Rewrite
         // Resolve translated slugs back to original post slugs on incoming requests.
         add_filter('request', array($this, 'resolve_translated_slug'), 5);
 
+        // WordPress enables use_verbose_page_rules when the permalink
+        // structure starts with %postname% (or similar). During rule
+        // matching, it calls get_page_by_path() to validate page rules
+        // BEFORE our request filter runs. Translated slugs (e.g.
+        // /it/politica-privacy/) fail this check because the translated
+        // slug is not a real post_name — so WordPress skips our rule
+        // and 404s. We disable the verbose check when a language prefix
+        // is present so our rule matches first and resolve_translated_slug()
+        // handles the slug resolution afterward.
+        add_filter('do_parse_request', array($this, 'maybe_disable_verbose_page_rules'), 5, 3);
+
         // Auto-flush rewrite rules when the cached option doesn't contain
         // wpot patterns. This is critical for nginx/PHP-FPM setups where
         // a stale rewrite_rules option (= no language routes) causes 404s
@@ -101,6 +112,63 @@ class Rewrite
 
         // Rules are stale — flush to regenerate with wpot patterns included.
         flush_rewrite_rules(false);
+    }
+
+    /**
+     * Disable verbose page rules when URL has a language prefix.
+     *
+     * WordPress enables use_verbose_page_rules when the permalink structure
+     * starts with %postname% (or %category%, %tag%, %author%).  During
+     * rule matching in WP::parse_request(), it calls get_page_by_path()
+     * to validate page rules BEFORE the 'request' filter runs.
+     *
+     * Translated slugs (e.g. /it/politica-privacy/) fail this validation
+     * because the translated slug exists in wp_wpot_slugs, not as a real
+     * post_name in wp_posts.  WordPress skips our rule as "invalid" and
+     * falls through to the next match (typically the attachment rule),
+     * causing a 404.
+     *
+     * We disable the verbose check when a language prefix is detected so
+     * our rule matches first.  Slug resolution then happens correctly in
+     * resolve_translated_slug() via the 'request' filter.
+     *
+     * @param bool $do_parse Whether to parse the request.
+     * @param \WP   $wp       Current WordPress environment instance.
+     * @param mixed $extra    Extra query vars.
+     * @return bool
+     */
+    public function maybe_disable_verbose_page_rules($do_parse, $wp, $extra)
+    {
+        if (!$do_parse) {
+            return $do_parse;
+        }
+
+        global $wp_rewrite;
+        if (!$wp_rewrite->use_verbose_page_rules) {
+            return $do_parse;
+        }
+
+        // Check if the URL path starts with a known language prefix.
+        $request_uri = isset($_SERVER['REQUEST_URI'])
+            ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI']))
+            : '';
+
+        $path = wp_parse_url($request_uri, PHP_URL_PATH);
+        if (empty($path)) {
+            return $do_parse;
+        }
+
+        $path = trim($path, '/');
+        $first_segment = explode('/', $path)[0];
+
+        $active = $this->languages->get_active();
+        $codes = wp_list_pluck($active, 'code');
+
+        if (in_array($first_segment, $codes, true)) {
+            $wp_rewrite->use_verbose_page_rules = false;
+        }
+
+        return $do_parse;
     }
 
     /**
@@ -631,26 +699,37 @@ class Rewrite
             )
         );
 
-        if ($existing) {
-            return false !== $wpdb->update(
-                    $table,
-                    array('translated_slug' => sanitize_title($translated_slug)),
-                    array('object_id' => $object_id, 'object_type' => $object_type, 'language_id' => $language_id),
-                    array('%s'),
-                    array('%d', '%s', '%d')
-                );
-        }
+        $slug = sanitize_title($translated_slug);
 
-        return false !== $wpdb->insert(
+        if ($existing) {
+            $result = $wpdb->update(
+                $table,
+                array('translated_slug' => $slug),
+                array('object_id' => $object_id, 'object_type' => $object_type, 'language_id' => $language_id),
+                array('%s'),
+                array('%d', '%s', '%d')
+            );
+        } else {
+            $result = $wpdb->insert(
                 $table,
                 array(
                     'object_id' => $object_id,
                     'object_type' => $object_type,
                     'language_id' => $language_id,
-                    'translated_slug' => sanitize_title($translated_slug),
+                    'translated_slug' => $slug,
                 ),
                 array('%d', '%s', '%d', '%s')
             );
+        }
+
+        if (false !== $result) {
+            // Flush rewrite rules so the translated slug is recognised
+            // immediately — no manual permalink save required.
+            flush_rewrite_rules();
+            return true;
+        }
+
+        return false;
     }
 
     /**
