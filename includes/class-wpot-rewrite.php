@@ -89,9 +89,12 @@ class Rewrite
             return;
         }
 
-        // Check if any rule key contains our query var.
+        // Check if any rule value contains our query var.
+        // wpot_lang appears in the query string (value), not the regex
+        // pattern (key), e.g. key='^(en|fr)/(.+?)/?$',
+        // value='index.php?wpot_lang=$matches[1]&pagename=$matches[2]'.
         foreach ($rules as $key => $value) {
-            if (false !== strpos($key, 'wpot_lang')) {
+            if (false !== strpos($value, 'wpot_lang')) {
                 return; // Rules are present — nothing to do.
             }
         }

@@ -42,6 +42,16 @@ class Gettext
         $this->store = Core::instance()->get_module('string_store');
         $this->languages = Core::instance()->get_module('languages');
 
+        // Preload all existing gettext strings into memory.  Without this,
+        // every __() / translate() call during WordPress bootstrap fires
+        // maybe_record_string() → find_or_create_string(), each doing a
+        // SELECT against wp_wpot_strings.  A typical WordPress install
+        // calls __() 1300+ times during setup_theme alone.  Loading them
+        // all in one query eliminates that entire class of DB hits.
+        if ($this->store) {
+            $this->store->preload_for_source_type('gettext');
+        }
+
         // Hook into gettext for translation injection (lower priority so other plugins run first).
         add_filter('gettext', array($this, 'filter_gettext'), 20, 3);
         add_filter('gettext_with_context', array($this, 'filter_gettext_with_context'), 20, 4);

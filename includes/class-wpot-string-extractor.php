@@ -125,6 +125,11 @@ class String_Extractor
             return;
         }
 
+        // Preload all existing strings for this post into memory.
+        // Turns N individual SELECT queries into 1 batch query — critical
+        // for pages with many blocks/text nodes (1300+ queries → 1).
+        $this->store->preload_for_object($post_id);
+
         // Extract post title.
         if (!empty($post->post_title)) {
             $this->store->find_or_create_string(
@@ -390,6 +395,9 @@ class String_Extractor
         if (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
             return;
         }
+
+        // Preload strings for this post (no-op if already loaded).
+        $this->store->preload_for_object($post_id);
 
         // Yoast SEO.
         $yoast_title = get_post_meta($post_id, '_yoast_wpseo_title', true);

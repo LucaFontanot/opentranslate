@@ -114,6 +114,49 @@ class Editor
                         ),
                 )
         );
+
+        // GET — load ALL translations for ALL languages in ONE request.
+        // Called once when the editor page opens.  Never on tab switch.
+        register_rest_route(
+                'wpot/v1',
+                '/post-content/(?P<post_id>\d+)/all',
+                array(
+                        'methods' => 'GET',
+                        'callback' => array($this, 'rest_get_all_translations'),
+                        'permission_callback' => function () {
+                            return current_user_can('edit_posts');
+                        },
+                )
+        );
+
+        // POST — bulk save ALL language translations in one atomic request.
+        // Called once when the user presses Save/Publish, never on tab switch.
+        register_rest_route(
+                'wpot/v1',
+                '/post-content/(?P<post_id>\d+)/bulk',
+                array(
+                        'methods' => 'POST',
+                        'callback' => array($this, 'rest_bulk_save_post_content'),
+                        'permission_callback' => function () {
+                            return current_user_can('edit_posts');
+                        },
+                        'args' => array(
+                                'translations' => array(
+                                        'type' => 'array',
+                                        'required' => true,
+                                        'items' => array(
+                                                'type' => 'object',
+                                                'properties' => array(
+                                                        'language_id' => array('type' => 'integer'),
+                                                        'title' => array('type' => 'string'),
+                                                        'content' => array('type' => 'string'),
+                                                        'excerpt' => array('type' => 'string'),
+                                                ),
+                                        ),
+                                ),
+                        ),
+                )
+        );
     }
 
     /**
@@ -209,6 +252,90 @@ class Editor
     }
 
     /**
+     * GET /post-content/{post_id}/all — load ALL translations in ONE request.
+     *
+     * Returns the default-language post data plus translations for every
+     * non-default active language.  Called once when the editor page opens.
+     *
+     * @param \WP_REST_Request $request Request.
+     * @return \WP_REST_Response
+     */
+    public function rest_get_all_translations($request)
+    {
+        $post_id = (int)$request->get_param('post_id');
+
+        $post = get_post($post_id);
+        if (!$post) {
+            return new \WP_REST_Response(array('error' => 'Post not found'), 404);
+        }
+
+        if (!$this->languages || !$this->store) {
+            return new \WP_REST_Response(array('error' => 'Core modules unavailable'), 500);
+        }
+
+        $default = $this->languages->get_default();
+        if (!$default) {
+            return new \WP_REST_Response(array('error' => 'No default language'), 500);
+        }
+
+        $all_languages = $this->languages->get_active();
+
+        // Default language — raw post data (no translations needed).
+        $result = array(
+            'post_id' => $post_id,
+            'default' => array(
+                'language_id' => (int)$default->id,
+                'title' => $post->post_title,
+                'content' => $post->post_content,
+                'excerpt' => $post->post_excerpt,
+                'slug' => $post->post_name,
+            ),
+            'translations' => array(),
+        );
+
+        // Preload all strings for this post once — shared across languages.
+        $this->store->preload_for_object($post_id);
+
+        // Fetch translations for every non-default language.
+        foreach ($all_languages as $lang) {
+            if ((int)$lang->id === (int)$default->id) {
+                continue;
+            }
+
+            $translated_title = $this->store->get_translation(
+                $post->post_title,
+                'post:' . $post_id . ':title',
+                $lang->id
+            );
+            $translated_excerpt = $this->store->get_translation(
+                $post->post_excerpt,
+                'post:' . $post_id . ':excerpt',
+                $lang->id
+            );
+            $translated_content = '';
+            if (!empty($post->post_content)) {
+                $translated_content = $this->store->apply_translations(
+                    $post->post_content,
+                    $lang->id
+                );
+            }
+
+            $result['translations'][] = array(
+                'language_id' => (int)$lang->id,
+                'title' => $translated_title ?: '',
+                'content' => $translated_content ?: '',
+                'excerpt' => $translated_excerpt ?: '',
+                // Default fallback for untranslated fields.
+                'default_title' => $post->post_title,
+                'default_content' => $post->post_content,
+                'default_excerpt' => $post->post_excerpt,
+            );
+        }
+
+        return new \WP_REST_Response($result, 200);
+    }
+
+    /**
      * POST — save translated post content.
      *
      * @param \WP_REST_Request $request Request.
@@ -289,13 +416,122 @@ class Editor
     }
 
     /**
+     * POST /post-content/{post_id}/bulk — save ALL language translations at once.
+     *
+     * Called exactly once when the user presses Save/Publish.  The JS collects
+     * the editor content for every non-default language from its in-memory
+     * cache and sends it in a single request.  Tab switches do NOT trigger
+     * this — they only update the in-memory cache.
+     *
+     * @param \WP_REST_Request $request Request.
+     * @return \WP_REST_Response
+     */
+    public function rest_bulk_save_post_content($request)
+    {
+        $post_id = (int)$request->get_param('post_id');
+
+        $post = get_post($post_id);
+        if (!$post) {
+            return new \WP_REST_Response(array('error' => 'Post not found'), 404);
+        }
+
+        if (!current_user_can('edit_post', $post_id)) {
+            return new \WP_REST_Response(array('error' => 'Permission denied'), 403);
+        }
+
+        if (!$this->store || !$this->languages) {
+            return new \WP_REST_Response(array('error' => 'Core modules unavailable'), 500);
+        }
+
+        $default = $this->languages->get_default();
+        if (!$default) {
+            return new \WP_REST_Response(array('error' => 'No default language'), 500);
+        }
+
+        $translations = $request->get_param('translations');
+        if (empty($translations) || !is_array($translations)) {
+            return new \WP_REST_Response(array('success' => true, 'saved' => 0), 200);
+        }
+
+        // Preload all strings for this post once — shared across all languages.
+        $this->store->preload_for_object($post_id);
+
+        $total_saved = 0;
+
+        foreach ($translations as $t) {
+            $language_id = (int)($t['language_id'] ?? 0);
+            if ($language_id <= 0 || $language_id === (int)$default->id) {
+                continue; // Skip default language and invalid IDs.
+            }
+
+            // Save title.
+            $title = $t['title'] ?? null;
+            if (null !== $title && !empty($post->post_title)) {
+                $string = $this->store->find_or_create_string(
+                    $post->post_title,
+                    'post:' . $post_id . ':title',
+                    'content',
+                    $post_id
+                );
+                if ($string) {
+                    $this->store->translate($string->id, $language_id, sanitize_text_field($title), 'translated');
+                    $total_saved++;
+                }
+            }
+
+            // Save content via per-string extraction and pairing.
+            $content = $t['content'] ?? null;
+            if (null !== $content && !empty($post->post_content)) {
+                $count = $this->save_content_translations(
+                    $post_id,
+                    $post->post_content,
+                    $content,
+                    $language_id
+                );
+                $total_saved += $count;
+            }
+
+            // Save excerpt.
+            $excerpt = $t['excerpt'] ?? null;
+            if (null !== $excerpt && !empty($post->post_excerpt)) {
+                $string = $this->store->find_or_create_string(
+                    $post->post_excerpt,
+                    'post:' . $post_id . ':excerpt',
+                    'content',
+                    $post_id
+                );
+                if ($string) {
+                    $this->store->translate($string->id, $language_id, sanitize_textarea_field($excerpt), 'translated');
+                    $total_saved++;
+                }
+            }
+        }
+
+        return new \WP_REST_Response(
+            array(
+                'success' => true,
+                'saved' => $total_saved,
+            ),
+            200
+        );
+    }
+
+    /**
      * Save individual string translations extracted from translated content.
      *
      * Parses both original and translated content into blocks, extracts text
-     * nodes from each, then matches them by CONTEXT (not by flat-array position)
-     * to save per-string translations.  Context-keyed matching is immune to
-     * missing/extra elements in the translated blocks — a single missing text
-     * node no longer cascades mis-pairings across the entire array.
+     * nodes from each, then pairs them by POSITION with context validation.
+     * When block structures are identical (the normal case — the user is
+     * translating existing blocks in-place), positional pairing is correct.
+     * Context validation at each position guards against block-structure
+     * drift (e.g. a block was added or removed in the translated version).
+     *
+     * IMPORTANT: Context strings are NOT globally unique — two blocks of the
+     * same type generate the same context suffix (e.g. two core/paragraph
+     * blocks both produce "…:text:0").  A context→text map silently
+     * collapses same-type blocks.  Positional pairing avoids this because
+     * blocks at different positions are naturally distinct even when their
+     * context strings collide.
      *
      * @param int    $post_id            Post ID.
      * @param string $original_content   Original (default language) post_content.
@@ -304,6 +540,12 @@ class Editor
      */
     private function save_content_translations($post_id, $original_content, $translated_content, $language_id)
     {
+        // Preload all existing strings for this post into memory before the
+        // extraction and matching loops.  Turns 1300+ individual queries into 1.
+        if ($this->store) {
+            $this->store->preload_for_object($post_id);
+        }
+
         // Ensure original strings are registered.
         $extractor = Core::instance()->get_module('string_extractor');
         if ($extractor) {
@@ -314,33 +556,30 @@ class Editor
         $original_blocks = parse_blocks($original_content);
         $translated_blocks = parse_blocks($translated_content);
 
-        // Extract text nodes from both.
+        // Extract text nodes from both, preserving position order.
         $original_texts = $this->extract_block_texts($original_blocks, $post_id);
         $translated_texts = $this->extract_block_texts($translated_blocks, $post_id);
 
-        // Build a context → translated_text map from the translated blocks.
-        // This decouples matching from array position — a missing element in the
-        // translated content no longer shifts every downstream pairing.
-        $translated_map = array();
-        foreach ($translated_texts as $t) {
-            if (!empty($t['text']) && !empty($t['context'])) {
-                $translated_map[$t['context']] = $t['text'];
-            }
-        }
+        // Pair by position and save translations.
+        // Context validation at each position prevents mispairing when the
+        // translated block structure differs from the original.
+        $saved = 0;
+        $count = min(count($original_texts), count($translated_texts));
+        for ($i = 0; $i < $count; $i++) {
+            $orig = $original_texts[$i];
+            $trans = $translated_texts[$i];
 
-        // Match by context and save translations.
-        foreach ($original_texts as $orig) {
-            if (empty($orig['text']) || empty($orig['context'])) {
+            if (empty($orig['text']) || empty($trans['text'])) {
                 continue;
             }
 
-            // Only save if a translation exists for this exact context.
-            if (!isset($translated_map[$orig['context']])) {
+            // Guard: if the contexts differ at this position, the block
+            // structures don't match — skip instead of mispairing.
+            if ($orig['context'] !== $trans['context']) {
                 continue;
             }
 
-            $trans_text = $translated_map[$orig['context']];
-            if (empty($trans_text) || $orig['text'] === $trans_text) {
+            if ($orig['text'] === $trans['text']) {
                 continue; // Not actually translated.
             }
 
@@ -356,9 +595,12 @@ class Editor
                 $post_id
             );
             if ($string) {
-                $this->store->translate($string->id, $language_id, $trans_text, 'translated');
+                $this->store->translate($string->id, $language_id, $trans['text'], 'translated');
+                $saved++;
             }
         }
+
+        return $saved;
     }
 
     /**

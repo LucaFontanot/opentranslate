@@ -190,6 +190,11 @@ class Languages
             $this->active_languages = null; // Bust cache.
             $this->default_language = null;
             $this->default_language_id = null;
+
+            // Flush rewrite rules so the new language code is recognised
+            // in URL prefixes (e.g. /fr/...).
+            flush_rewrite_rules();
+
             return $wpdb->insert_id;
         }
 
@@ -237,6 +242,12 @@ class Languages
         $this->default_language = null;
         $this->default_language_id = null;
 
+        // Flush rewrite rules when code or status changes — the
+        // language-prefix regex must stay in sync with active codes.
+        if (array_key_exists('code', $fields) || array_key_exists('status', $fields)) {
+            flush_rewrite_rules();
+        }
+
         return false !== $updated;
     }
 
@@ -273,6 +284,9 @@ class Languages
         $this->default_language = null;
         $this->default_language_id = null;
         $this->current_language = null;
+
+        // Flush rewrite rules to remove this language from URL patterns.
+        flush_rewrite_rules();
 
         return false !== $deleted;
     }

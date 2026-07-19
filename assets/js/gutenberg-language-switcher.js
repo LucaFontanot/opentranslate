@@ -1,9 +1,14 @@
 /**
  * WP OpenTranslate — Gutenberg Language Switcher
  *
- * Language tabs at the top of the block editor.
- * Click a tab → visual editor content swaps to that language's translation.
- * Untranslated languages fall back to default content as a starting point.
+ * 2 network requests:
+ *   1. GET  /wpot/v1/post-content/{id}/all    — page load
+ *   2. POST /wpot/v1/post-content/{id}/bulk   — after save
+ *
+ * Tab switches are cache-only, zero network.
+ * Save is LOCKED on non-default tabs — user must switch back to the
+ * default language before saving.  This guarantees WordPress always
+ * saves the correct post_content.
  */
 (function (wp) {
 	'use strict';
@@ -19,267 +24,202 @@
 	var Spinner = wp.components.Spinner;
 	var Button = wp.components.Button;
 
-	var data = window.wpotEditorData || {};
-	var apiUrl = data.apiUrl || '';
-	var nonce = data.nonce || '';
-	var postId = data.postId || 0;
-	var languages = data.languages || [];
-	var defaultLangId = data.defaultLangId || 0;
-	var defaultLangCode = data.defaultLangCode || '';
+	var serverData = window.wpotEditorData || {};
+	var apiUrl = serverData.apiUrl || '';
+	var nonce = serverData.nonce || '';
+	var postId = serverData.postId || 0;
+	var languages = serverData.languages || [];
+	var defaultLangCode = serverData.defaultLangCode || '';
 
-	// ---- State (module-level for the content swap to work across renders) ----
+	// Resolve the true default language ID.  serverData.defaultLangId may
+	// be 0 if no default is configured server-side.  Fall back to the
+	// first language marked isDefault, or the first language.
+	var defaultLangId = serverData.defaultLangId || 0;
+	if (!defaultLangId) {
+		for (var i = 0; i < languages.length; i++) {
+			if (languages[i].isDefault) { defaultLangId = languages[i].id; break; }
+		}
+	}
+	if (!defaultLangId && languages.length > 0) {
+		defaultLangId = languages[0].id;
+		defaultLangCode = languages[0].code;
+	}
+
+	var LOCK_NAME = 'wpot-non-default-lang';
+
 	var currentLangId = defaultLangId;
 	var switching = false;
-	var contentCache = {}; // langId → {title, content, excerpt, slug}
-	var lastSavingState = false; // rising-edge detection for wp.data.subscribe
-	var translationSaveInProgress = false; // prevent concurrent POST requests
+	var contentCache = {};
+	var preloadDone = false;
+	var lastSavingState = false;
 
-	// Snapshot the original default content at page load, before any tab
-	// switches modify the editor state. This is the source of truth for
-	// what WordPress should persist as post_content.
-	//
-	// NOTE: This snapshot may be empty if the editor store is not yet
-	// initialized when the script loads (observed in WP 7.0+).  Do NOT
-	// rely on it as the primary source — ensureDefaultContent() fetches
-	// from the REST API when the snapshot is empty.
-	var originalPost = {
-		title: wp.data.select('core/editor').getEditedPostAttribute('title') || '',
-		content: wp.data.select('core/editor').getEditedPostAttribute('content') || '',
-		excerpt: wp.data.select('core/editor').getEditedPostAttribute('excerpt') || '',
-		slug: wp.data.select('core/editor').getEditedPostSlug() || ''
+	contentCache[defaultLangId] = {
+		title: serverData.defaultTitle || '',
+		content: serverData.defaultContent || '',
+		excerpt: serverData.defaultExcerpt || ''
 	};
 
-	// Seed the default-language cache from the server-provided snapshot
-	// (wpotEditorData.defaultContent etc.).  This is synchronous — no REST
-	// round-trip — and guarantees contentCache[defaultLangId] is populated
-	// before any save can fire.  Falls back to editor state if server data
-	// is somehow empty.
-	var serverDefault = {
-		title: data.defaultTitle || '',
-		content: data.defaultContent || '',
-		excerpt: data.defaultExcerpt || '',
-		slug: data.defaultSlug || ''
-	};
-	if (serverDefault.content || serverDefault.title) {
-		contentCache[defaultLangId] = serverDefault;
-	} else if (originalPost.content || originalPost.title) {
-		contentCache[defaultLangId] = originalPost;
-	}
-
-	/**
-	 * Ensure default-language content is in the cache, fetching from the
-	 * REST API if necessary.  Returns a Promise that always resolves to a
-	 * valid content entry (or the originalPost snapshot as last resort).
-	 */
-	function ensureDefaultContent() {
-		var cached = contentCache[defaultLangId];
-		if (cached && cached.content) {
-			return Promise.resolve(cached);
-		}
-
-		// If the snapshot captured at page load is still valid, use it.
-		if (originalPost.content) {
-			contentCache[defaultLangId] = originalPost;
-			return Promise.resolve(originalPost);
-		}
-
-		// Snapshot was empty — fetch from the REST API.
-		var url = apiUrl + 'post-content/' + postId + '?language_id=' + defaultLangId;
-		return wp.apiFetch({ url: url, headers: { 'X-WP-Nonce': nonce } })
-			.then(function (resp) {
-				var entry = {
-					title: resp.title || '',
-					content: resp.content || '',
-					excerpt: resp.excerpt || '',
-					slug: resp.slug || ''
-				};
-				// If the API response is also empty, try reading the live
-				// editor state one more time (it may be ready by now).
-				if (!entry.content) {
-					entry.content = wp.data.select('core/editor').getEditedPostAttribute('content') || '';
-					entry.title = wp.data.select('core/editor').getEditedPostAttribute('title') || '';
-				}
-				contentCache[defaultLangId] = entry;
-				return entry;
-			})
-			.catch(function () {
-				// Last resort — try live editor state, then the snapshot.
-				var fallback = {
-					title: wp.data.select('core/editor').getEditedPostAttribute('title') || originalPost.title || '',
-					content: wp.data.select('core/editor').getEditedPostAttribute('content') || originalPost.content || '',
-					excerpt: wp.data.select('core/editor').getEditedPostAttribute('excerpt') || originalPost.excerpt || '',
-					slug: wp.data.select('core/editor').getEditedPostSlug() || originalPost.slug || ''
-				};
-				contentCache[defaultLangId] = fallback;
-				return fallback;
-			});
-	}
-
-	/**
-	 * Fetch translated content via REST.
-	 * Falls back to default content when no translation exists.
-	 */
-	function fetchTranslation(langId) {
-		if (langId === defaultLangId) {
-			return ensureDefaultContent();
-		}
-
-		if (contentCache[langId]) {
-			return Promise.resolve(contentCache[langId]);
-		}
-
-		var url = apiUrl + 'post-content/' + postId + '?language_id=' + langId;
-		return wp.apiFetch({ url: url, headers: { 'X-WP-Nonce': nonce } })
-			.then(function (resp) {
-				// If no translation exists for this language, fall back to default content.
-				var entry = {
-					title: resp.title || '',
-					content: resp.content || '',
-					excerpt: resp.excerpt || '',
-					slug: resp.slug || ''
-				};
-
-				// Fallback to default content for untranslated fields.
-				if (!entry.title || !entry.content) {
-					return ensureDefaultContent().then(function (defEntry) {
-						if (!entry.title) entry.title = defEntry.title;
-						if (!entry.content) entry.content = defEntry.content;
-						if (!entry.excerpt) entry.excerpt = defEntry.excerpt;
-						if (!entry.slug) entry.slug = defEntry.slug;
-						contentCache[langId] = entry;
-						return entry;
-					});
-				}
-
-				contentCache[langId] = entry;
-				return entry;
-			})
-			.catch(function () {
-				// On error, use default content as fallback.
-				return ensureDefaultContent().then(function (defEntry) {
-					contentCache[langId] = defEntry;
-					return defEntry;
-				});
-			});
-	}
-
-	/**
-	 * Save current editor content as translation for `langId`.
-	 *
-	 * NOTE: Slug is NOT saved here. Translated slugs are managed via the
-	 * "Translated Slugs" metabox in the post sidebar, which stores them in
-	 * wp_wpot_slugs without touching the WordPress post_name.
-	 */
-	function saveTranslation(langId) {
-		if (langId === defaultLangId) {
-			// Still snapshot the editor into cache so in-memory content
-			// survives tab switches (e.g. user edits English, switches
-			// to Italian, switches back — English edits are preserved).
-			contentCache[defaultLangId] = {
+	function cacheCurrentState() {
+		try {
+			contentCache[currentLangId] = {
 				title: wp.data.select('core/editor').getEditedPostAttribute('title') || '',
 				content: wp.data.select('core/editor').getEditedPostAttribute('content') || '',
-				excerpt: wp.data.select('core/editor').getEditedPostAttribute('excerpt') || '',
-				slug: wp.data.select('core/editor').getEditedPostSlug() || ''
+				excerpt: wp.data.select('core/editor').getEditedPostAttribute('excerpt') || ''
 			};
-			return Promise.resolve(true);
+		} catch (e) {}
+	}
+
+	function getCached(langId) {
+		return contentCache[langId] || contentCache[defaultLangId];
+	}
+
+	function parseBlocks(s) {
+		if (!s || !s.trim()) return [];
+		try { var b = wp.blocks.parse(s); if (b && b.length) return b; } catch (e) {}
+		try { var h = wp.blocks.rawHandler({ HTML: s }); if (h && h.length) return h; } catch (e2) {}
+		return [wp.blocks.createBlock('core/paragraph', { content: s })];
+	}
+
+	function loadEditorFrom(langId) {
+		var t = getCached(langId);
+		try {
+			var blocks = parseBlocks(t.content);
+			if (blocks && blocks.length) {
+				wp.data.dispatch('core/block-editor').resetBlocks(blocks);
+			}
+			wp.data.dispatch('core/editor').editPost({
+				title: t.title || '',
+				excerpt: t.excerpt || ''
+			});
+		} catch (e) {}
+	}
+
+	/**
+	 * Lock or unlock saving based on the active tab.
+	 * On non-default tabs: save is locked → button disabled.
+	 * On default tab: save is unlocked → button enabled.
+	 */
+	function updateSaveLock(langId) {
+		if (Number(langId) !== Number(defaultLangId)) {
+			wp.data.dispatch('core/editor').lockPostSaving(LOCK_NAME);
+		} else {
+			wp.data.dispatch('core/editor').unlockPostSaving(LOCK_NAME);
 		}
-		if (translationSaveInProgress) return Promise.resolve(false);
-
-		translationSaveInProgress = true;
-
-		var title = wp.data.select('core/editor').getEditedPostAttribute('title');
-		var content = wp.data.select('core/editor').getEditedPostAttribute('content');
-		var excerpt = wp.data.select('core/editor').getEditedPostAttribute('excerpt');
-
-		// Update cache immediately so user doesn't lose unsaved work.
-		contentCache[langId] = {
-			title: title || '',
-			content: content || '',
-			excerpt: excerpt || '',
-			slug: contentCache[langId] ? contentCache[langId].slug : ''
-		};
-
-		return wp.apiFetch({
-			url: apiUrl + 'post-content/' + postId + '?language_id=' + langId,
-			method: 'POST',
-			headers: { 'X-WP-Nonce': nonce, 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				title: title,
-				content: content,
-				excerpt: excerpt
-			}),
-		}).then(function () {
-			translationSaveInProgress = false;
-			return true;
-		}).catch(function () {
-			translationSaveInProgress = false;
-			// Silently fail — cache still holds the value.
-		});
 	}
 
-	/**
-	 * Parse content string into Gutenberg blocks.
-	 */
-	function parseBlocks(contentStr) {
-		if (!contentStr || contentStr.trim() === '') return [];
-
-		try {
-			var blocks = wp.blocks.parse(contentStr);
-			if (blocks && blocks.length > 0) return blocks;
-		} catch (e) { /* fall through */ }
-
-		// Fallback: treat as plain HTML.
-		try {
-			var htmlBlocks = wp.blocks.rawHandler({ HTML: contentStr });
-			if (htmlBlocks && htmlBlocks.length > 0) return htmlBlocks;
-		} catch (e2) { /* fall through */ }
-
-		// Ultimate fallback: single paragraph.
-		return [ wp.blocks.createBlock('core/paragraph', { content: contentStr }) ];
-	}
-
-	/**
-	 * Swap the editor to show target language content.
-	 */
 	function switchToLanguage(langId, setActive, setBusy) {
 		if (langId === currentLangId || switching) return;
-
 		switching = true;
 		if (setBusy) setBusy(true);
 
-		// Save current content.
-		saveTranslation(currentLangId)
-			.then(function () { return fetchTranslation(langId); })
-			.then(function (trans) {
-				var blocks = parseBlocks(trans.content);
+		cacheCurrentState();
+		updateSaveLock(langId);
+		loadEditorFrom(langId);
 
-				// Reset editor with translated blocks.
-				wp.data.dispatch('core/block-editor').resetBlocks(blocks);
-
-				// Update title.
-				wp.data.dispatch('core/editor').editPost({ title: trans.title || '' });
-
-				// Update excerpt.
-				if (trans.excerpt !== undefined) {
-					wp.data.dispatch('core/editor').editPost({ excerpt: trans.excerpt || '' });
-				}
-
-				// NOTE: Slug is NOT swapped via editPost({slug}) — that would
-				// corrupt the WordPress post_name on save. Translated slugs live
-				// in wp_wpot_slugs and are managed via the metabox.
-
-				currentLangId = langId;
-				if (setActive) setActive(langId);
-				switching = false;
-				if (setBusy) setBusy(false);
-			})
-			.catch(function () {
-				switching = false;
-				if (setBusy) setBusy(false);
-			});
+		currentLangId = langId;
+		if (setActive) setActive(langId);
+		switching = false;
+		if (setBusy) setBusy(false);
 	}
 
-	// ---- React Component: Tabs + Status ----
+	// ---- REQUEST 1 of 2: GET all ----
+
+	function preloadAll() {
+		return wp.apiFetch({
+			url: apiUrl + 'post-content/' + postId + '/all',
+			headers: { 'X-WP-Nonce': nonce }
+		})
+		.then(function (resp) {
+			if (resp.default) {
+				contentCache[defaultLangId] = {
+					title: resp.default.title || contentCache[defaultLangId].title,
+					content: resp.default.content || contentCache[defaultLangId].content,
+					excerpt: resp.default.excerpt || contentCache[defaultLangId].excerpt
+				};
+			}
+			(resp.translations || []).forEach(function (t) {
+				var hasT = !!(t.title || t.content || t.excerpt);
+				contentCache[t.language_id] = {
+					title: hasT ? (t.title || '') : (t.default_title || ''),
+					content: hasT ? (t.content || '') : (t.default_content || ''),
+					excerpt: hasT ? (t.excerpt || '') : (t.default_excerpt || '')
+				};
+			});
+			languages.forEach(function (lang) {
+				if (!contentCache[lang.id]) {
+					contentCache[lang.id] = {
+						title: contentCache[defaultLangId].title,
+						content: contentCache[defaultLangId].content,
+						excerpt: contentCache[defaultLangId].excerpt
+					};
+				}
+			});
+			preloadDone = true;
+		})
+		.catch(function () {
+			languages.forEach(function (lang) {
+				if (lang.id !== defaultLangId && !contentCache[lang.id]) {
+					contentCache[lang.id] = {
+						title: contentCache[defaultLangId].title,
+						content: contentCache[defaultLangId].content,
+						excerpt: contentCache[defaultLangId].excerpt
+					};
+				}
+			});
+			preloadDone = true;
+		});
+	}
+
+	// ---- REQUEST 2 of 2: bulk POST on save ----
+	//
+	// When the user saves (only possible from default tab), we cache the
+	// default state and then bulk-save ALL non-default cached translations.
+	wp.data.subscribe(function () {
+		var editor = wp.data.select('core/editor');
+		if (!editor) return;
+
+		var saving = editor.isSavingPost();
+		var auto = editor.isAutosavingPost();
+
+		// Rising edge: save started.
+		if (saving && !auto && !lastSavingState) {
+			lastSavingState = true;
+			// Cache the default-language state (user just saved it).
+			cacheCurrentState();
+		}
+
+		// Falling edge: save finished.
+		if (!saving && lastSavingState) {
+			lastSavingState = false;
+
+			// Bulk-save all non-default translations.
+			var bulk = [];
+			languages.forEach(function (lang) {
+				if (lang.id === defaultLangId) return;
+				var c = contentCache[lang.id];
+				if (!c) return;
+				if (!c.title && !c.content && !c.excerpt) return;
+				bulk.push({
+					language_id: lang.id,
+					title: c.title || '',
+					content: c.content || '',
+					excerpt: c.excerpt || ''
+				});
+			});
+
+			if (bulk.length > 0) {
+				wp.apiFetch({
+					url: apiUrl + 'post-content/' + postId + '/bulk',
+					method: 'POST',
+					headers: { 'X-WP-Nonce': nonce, 'Content-Type': 'application/json' },
+					body: JSON.stringify({ translations: bulk })
+				}).catch(function () {});
+			}
+		}
+	});
+
+	// ---- React Component ----
+
 	var LanguageSwitcher = function () {
 		var _s = useState(currentLangId);
 		var activeLangId = _s[0];
@@ -289,97 +229,80 @@
 		var busy = _s2[0];
 		var setBusy = _s2[1];
 
+		var _s3 = useState(true);
+		var loading = _s3[0];
+		var setLoading = _s3[1];
+
 		var tabsRef = useRef(null);
 
-		// Sync module-level currentLangId with React state.
 		useEffect(function () {
-			setActiveLangId(currentLangId);
-			// Prime the default content cache so the apiFetch middleware
-			// always has valid default content when saving from a non-default tab.
-			ensureDefaultContent();
+			// Ensure we start on a valid language — default, or first in list.
+			var startId = defaultLangId;
+			var found = false;
+			for (var i = 0; i < languages.length; i++) {
+				if (languages[i].id === startId) { found = true; break; }
+			}
+			if (!found && languages.length > 0) {
+				startId = languages[0].id;
+			}
+			currentLangId = startId;
+			setActiveLangId(startId);
+			// Ensure save is unlocked on the default tab at page load.
+			updateSaveLock(startId);
+			preloadAll().then(function () { setLoading(false); });
 		}, []);
 
-		// Inject tab bar between editor header and content.
 		useEffect(function () {
 			var timer = setInterval(function () {
 				var tabs = document.querySelector('.wpot-editor-tabs-bar');
 				if (!tabs) return;
-
-				// Place tabs right before the visual editor area, NOT inside the toolbar.
-				// This avoids breaking the save/publish buttons.
-				var editorArea =
+				var area =
 					document.querySelector('.edit-post-visual-editor') ||
 					document.querySelector('.block-editor-editor-skeleton__content') ||
 					document.querySelector('.editor-styles-wrapper');
-
-				if (editorArea && tabs.parentNode !== editorArea.parentNode) {
-					editorArea.parentNode.insertBefore(tabs, editorArea);
+				if (area && tabs.parentNode !== area.parentNode) {
+					area.parentNode.insertBefore(tabs, area);
 					clearInterval(timer);
 				}
 			}, 100);
-
 			return function () { clearInterval(timer); };
 		}, []);
 
-		// Handler.
 		var handleTabClick = useCallback(function (langId) {
-			if (langId === activeLangId || busy) return;
+			if (langId === activeLangId || busy || loading) return;
 			switchToLanguage(langId, setActiveLangId, setBusy);
-		}, [activeLangId, busy]);
+		}, [activeLangId, busy, loading]);
 
-		// Find current language name.
-		var currentLangName = '';
-		languages.forEach(function (l) {
-			if (l.id === activeLangId) currentLangName = l.name;
-		});
+		var name = '';
+		languages.forEach(function (l) { if (l.id === activeLangId) name = l.name; });
 
 		return el(
 			Fragment,
 			null,
-			// ---- TAB BAR (injected into editor header) ----
-			el(
-				'div',
-				{ className: 'wpot-editor-tabs-bar', ref: tabsRef },
+			el('div', { className: 'wpot-editor-tabs-bar', ref: tabsRef },
 				languages.map(function (lang) {
-					var isActive = lang.id === activeLangId;
-					return el(
-						'button',
-						{
-							key: 'tab-' + lang.id,
-							type: 'button',
-							className: 'wpot-editor-tab' + (isActive ? ' wpot-tab-active' : ''),
-							disabled: busy,
-							onClick: function () { handleTabClick(lang.id); },
-							title: lang.isDefault ? 'Original content (' + lang.code + ')' : 'Switch to ' + lang.name + ' translation',
-						},
-						lang.name + (lang.isDefault ? ' (' + lang.code + ')' : ''),
-						busy && isActive ? el(Spinner, { style: { marginLeft: '4px', width: '14px', height: '14px' } }) : null
+					var isActive = Number(lang.id) === Number(activeLangId);
+					return el('button', {
+						key: 'tab-' + lang.id,
+						type: 'button',
+						className: 'wpot-editor-tab' + (isActive ? ' wpot-tab-active' : ''),
+						disabled: busy || loading,
+						onClick: function () { handleTabClick(lang.id); },
+						title: lang.isDefault ? 'Original (' + lang.code + ')' : lang.name,
+					}, lang.name + (lang.isDefault ? ' (' + lang.code + ')' : ''),
+						loading ? el(Spinner, { style: { marginLeft: '4px', width: '14px', height: '14px' } }) : null
 					);
 				})
 			),
-
-			// ---- STATUS INDICATOR (sidebar) ----
-			el(
-				PluginPostStatusInfo,
-				null,
-				el(
-					'div',
-					{ className: 'wpot-editor-status' },
+			el(PluginPostStatusInfo, null,
+				el('div', { className: 'wpot-editor-status' },
 					el('span', { className: 'dashicons dashicons-translation', style: { verticalAlign: 'middle' } }),
-					el('span', { style: { marginLeft: '6px', fontWeight: 600 } }, 'Editing: ' + currentLangName),
-					currentLangId !== defaultLangId
-						? el(
-							Button,
-							{
-								isSmall: true,
-								variant: 'secondary',
-								style: { marginLeft: '10px' },
-								disabled: busy,
-								onClick: function () {
-									switchToLanguage(defaultLangId, setActiveLangId, setBusy);
-								},
-							},
-							'← Back to ' + defaultLangCode
+					el('span', { style: { marginLeft: '6px', fontWeight: 600 } },
+						loading ? 'Loading...' : 'Editing: ' + name
+					),
+					Number(activeLangId) !== Number(defaultLangId) && !loading
+						? el('div', { style: { marginTop: '8px', padding: '8px', background: '#fff3cd', borderRadius: '4px', fontSize: '12px' } },
+							'⚠ Save locked — switch to ' + defaultLangCode + ' to save.'
 						)
 						: null
 				)
@@ -387,157 +310,7 @@
 		);
 	};
 
-	// Register.
 	if (languages.length >= 2 && postId) {
 		registerPlugin('wpot-language-switcher', { render: LanguageSwitcher });
 	}
-
-	// ---- Intercept save: flush translation ONCE per save cycle ----
-	//
-	// wp.data.subscribe fires on every Redux store change, so during save
-	// isSavingPost() is true for dozens/hundreds of ticks. We use rising-edge
-	// detection to fire saveTranslation exactly once per save cycle.
-	//
-	// Rising edge: isSaving transitions false→true (and it's not an autosave).
-	// Falling edge: isSaving transitions true→false → reset the detector.
-	wp.data.subscribe(function () {
-		var editorStore = wp.data.select('core/editor');
-		if (!editorStore) return;
-
-		var isSaving = editorStore.isSavingPost();
-		var isAutosaving = editorStore.isAutosavingPost();
-
-		// Rising edge: save just started.
-		if (isSaving && !isAutosaving && !lastSavingState && currentLangId !== defaultLangId) {
-			lastSavingState = true;
-			saveTranslation(currentLangId);
-		}
-
-		// Falling edge: save completed.
-		if (!isSaving && lastSavingState) {
-			lastSavingState = false;
-		}
-	});
-
-	// ---- apiFetch middleware: protect post_content from corruption ----
-	//
-	// When the user is editing a non-default language and clicks Save/Publish,
-	// WordPress would serialize the translated content as post_content,
-	// overwriting the original. This middleware swaps the content back to
-	// the original default language before the PUT request hits the server.
-	//
-	// After the save completes, WordPress may refresh the editor from the
-	// saved post data (which is in the default language).  We restore the
-	// translated content from the in-memory cache so the user does not
-	// suddenly see the original content after saving.
-	wp.apiFetch.use(function (options, next) {
-		// Short-circuit: no-op when editing in default language.
-		if (currentLangId === defaultLangId) {
-			return next(options);
-		}
-
-		// Only intercept PUT requests to the posts endpoint for this post.
-		if (!options.path || options.method !== 'PUT' || !options.data) {
-			return next(options);
-		}
-
-		var isPostSave = options.path.indexOf('/wp/v2/posts/' + postId) !== -1 ||
-			options.path.indexOf('/wp/v2/pages/' + postId) !== -1;
-		if (!isPostSave) {
-			return next(options);
-		}
-
-		// ---- Step 1: Snapshot current (translated) editor state ----
-		// This runs BEFORE the content swap so we capture what the user
-		// actually sees in the editor.
-		try {
-			var currentTitle = wp.data.select('core/editor').getEditedPostAttribute('title') || '';
-			var currentContent = wp.data.select('core/editor').getEditedPostAttribute('content') || '';
-			var currentExcerpt = wp.data.select('core/editor').getEditedPostAttribute('excerpt') || '';
-
-			contentCache[currentLangId] = {
-				title: currentTitle,
-				content: currentContent,
-				excerpt: currentExcerpt,
-				slug: contentCache[currentLangId] ? contentCache[currentLangId].slug : ''
-			};
-		} catch (e) { /* ignore */ }
-
-		// ---- Step 2: Swap request body back to default language ----
-		try {
-			var data = JSON.parse(options.data);
-			var defEntry = contentCache[defaultLangId] || originalPost;
-
-			// Ultimate fallback: use the server-localized default content
-			// from wp_localize_script.  Without this, if both the cache
-			// and the snapshot are empty (e.g. editor store not ready at
-			// script load time), translated content would be written back
-			// as post_content — corrupting the original.
-			if (!defEntry || (!defEntry.title && !defEntry.content)) {
-				var serverData = window.wpotEditorData || {};
-				if (serverData.defaultContent || serverData.defaultTitle) {
-					defEntry = {
-						title: serverData.defaultTitle || '',
-						content: serverData.defaultContent || '',
-						excerpt: serverData.defaultExcerpt || '',
-						slug: serverData.defaultSlug || ''
-					};
-					// Populate the cache so future saves don't hit this path.
-					contentCache[defaultLangId] = defEntry;
-				}
-			}
-
-			// Only override if we have a valid default entry.
-			if (defEntry && (defEntry.title || defEntry.content)) {
-				data.title = defEntry.title || data.title;
-				data.content = defEntry.content || data.content;
-				if (defEntry.excerpt !== undefined) {
-					data.excerpt = defEntry.excerpt;
-				}
-				data.slug = defEntry.slug || data.slug;
-				options.data = JSON.stringify(data);
-			}
-		} catch (e) {
-			// If parsing fails, let the request through unchanged.
-		}
-
-		// ---- Step 3: After save completes, restore translated content ----
-		return next(options).then(function (response) {
-			// If the user is still on a non-default language tab after the
-			// save completes, restore the translated content.  WordPress
-			// may have refreshed the editor from the saved (original)
-			// data, so we put the translated version back.
-			if (currentLangId !== defaultLangId && contentCache[currentLangId]) {
-				var translated = contentCache[currentLangId];
-				try {
-					var blocks = wp.blocks.parse(translated.content || '');
-					if (blocks && blocks.length > 0) {
-						wp.data.dispatch('core/block-editor').resetBlocks(blocks);
-					}
-					wp.data.dispatch('core/editor').editPost({
-						title: translated.title || '',
-						excerpt: translated.excerpt || ''
-					});
-				} catch (e) { /* ignore restore errors */ }
-			}
-			return response;
-		}).catch(function (error) {
-			// If save fails, still try to restore translated content
-			// (in case the editor was partially refreshed).
-			if (currentLangId !== defaultLangId && contentCache[currentLangId]) {
-				var translated = contentCache[currentLangId];
-				try {
-					var blocks = wp.blocks.parse(translated.content || '');
-					if (blocks && blocks.length > 0) {
-						wp.data.dispatch('core/block-editor').resetBlocks(blocks);
-					}
-					wp.data.dispatch('core/editor').editPost({
-						title: translated.title || '',
-						excerpt: translated.excerpt || ''
-					});
-				} catch (e) { /* ignore restore errors */ }
-			}
-			throw error;
-		});
-	});
 })(window.wp);

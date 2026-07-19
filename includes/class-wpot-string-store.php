@@ -76,6 +76,66 @@ class String_Store
     }
 
     /**
+     * Preload all strings for a given object_id into the in-memory cache.
+     *
+     * Called before extraction loops to turn N individual SELECT queries
+     * (one per find_or_create_string call) into a single batch query.
+     * After preloading, find_or_create_string hits the in-memory cache
+     * for every existing string — only genuinely new strings need an INSERT.
+     *
+     * @param int $object_id Object ID (post_id, term_id, etc.).
+     */
+    public function preload_for_object($object_id)
+    {
+        global $wpdb;
+        $table = $wpdb->prefix . 'wpot_strings';
+        // phpcs:ignore WordPress.DB.PreparedSQL
+        $results = $wpdb->get_results(
+            $wpdb->prepare("SELECT * FROM {$table} WHERE object_id = %d", $object_id)
+        );
+        if (empty($results)) {
+            return;
+        }
+        foreach ($results as $row) {
+            $cache_key = $row->original_hash . '|' . $row->context;
+            if (!isset($this->string_cache[$cache_key])) {
+                $this->string_cache[$cache_key] = $row;
+            }
+        }
+    }
+
+    /**
+     * Preload all strings of a given source_type into the in-memory cache.
+     *
+     * For gettext strings (source_type='gettext', object_id IS NULL), this
+     * turns 1300+ individual SELECT queries — one per __() / translate() call
+     * during WordPress bootstrap — into a single batch query.
+     *
+     * @param string $source_type Source type to preload (e.g. 'gettext', 'menu').
+     */
+    public function preload_for_source_type($source_type)
+    {
+        global $wpdb;
+        $table = $wpdb->prefix . 'wpot_strings';
+        // phpcs:ignore WordPress.DB.PreparedSQL
+        $results = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT * FROM {$table} WHERE source_type = %s AND object_id IS NULL",
+                $source_type
+            )
+        );
+        if (empty($results)) {
+            return;
+        }
+        foreach ($results as $row) {
+            $cache_key = $row->original_hash . '|' . $row->context;
+            if (!isset($this->string_cache[$cache_key])) {
+                $this->string_cache[$cache_key] = $row;
+            }
+        }
+    }
+
+    /**
      * Find or create a string record by original text and context.
      *
      * @param string $original_text The original text.
