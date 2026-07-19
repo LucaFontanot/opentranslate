@@ -49,6 +49,23 @@
 		slug: wp.data.select('core/editor').getEditedPostSlug() || ''
 	};
 
+	// Seed the default-language cache from the server-provided snapshot
+	// (wpotEditorData.defaultContent etc.).  This is synchronous — no REST
+	// round-trip — and guarantees contentCache[defaultLangId] is populated
+	// before any save can fire.  Falls back to editor state if server data
+	// is somehow empty.
+	var serverDefault = {
+		title: data.defaultTitle || '',
+		content: data.defaultContent || '',
+		excerpt: data.defaultExcerpt || '',
+		slug: data.defaultSlug || ''
+	};
+	if (serverDefault.content || serverDefault.title) {
+		contentCache[defaultLangId] = serverDefault;
+	} else if (originalPost.content || originalPost.title) {
+		contentCache[defaultLangId] = originalPost;
+	}
+
 	/**
 	 * Ensure default-language content is in the cache, fetching from the
 	 * REST API if necessary.  Returns a Promise that always resolves to a
@@ -154,7 +171,18 @@
 	 * wp_wpot_slugs without touching the WordPress post_name.
 	 */
 	function saveTranslation(langId) {
-		if (langId === defaultLangId) return Promise.resolve(true);
+		if (langId === defaultLangId) {
+			// Still snapshot the editor into cache so in-memory content
+			// survives tab switches (e.g. user edits English, switches
+			// to Italian, switches back — English edits are preserved).
+			contentCache[defaultLangId] = {
+				title: wp.data.select('core/editor').getEditedPostAttribute('title') || '',
+				content: wp.data.select('core/editor').getEditedPostAttribute('content') || '',
+				excerpt: wp.data.select('core/editor').getEditedPostAttribute('excerpt') || '',
+				slug: wp.data.select('core/editor').getEditedPostSlug() || ''
+			};
+			return Promise.resolve(true);
+		}
 		if (translationSaveInProgress) return Promise.resolve(false);
 
 		translationSaveInProgress = true;

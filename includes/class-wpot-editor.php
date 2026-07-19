@@ -472,6 +472,13 @@ class Editor
                 true
         );
 
+        // Snapshot the current post content so the JS has synchronous access to
+        // the default-language content.  Without this, the wp.apiFetch middleware
+        // can miss the content swap during save when the async ensureDefaultContent()
+        // REST call hasn't completed yet — causing non-default content to overwrite
+        // post_content.  See ensureDefaultContent() in gutenberg-language-switcher.js.
+        $post = get_post();
+
         wp_localize_script(
                 'wpot-gutenberg-switcher',
                 'wpotEditorData',
@@ -479,6 +486,10 @@ class Editor
                         'postId' => get_the_ID(),
                         'defaultLangId' => $default ? (int)$default->id : 0,
                         'defaultLangCode' => $default ? $default->code : '',
+                        'defaultTitle' => $post ? $post->post_title : '',
+                        'defaultContent' => $post ? $post->post_content : '',
+                        'defaultExcerpt' => $post ? $post->post_excerpt : '',
+                        'defaultSlug' => $post ? $post->post_name : '',
                         'languages' => array_map(
                                 function ($lang) use ($default) {
                                     return array(

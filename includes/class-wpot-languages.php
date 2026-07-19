@@ -431,7 +431,7 @@ class Languages
                     'path' => COOKIEPATH ?: '/',
                     'domain' => COOKIE_DOMAIN,
                     'secure' => is_ssl(),
-                    'httponly' => true,
+                    'httponly' => false,
                     'samesite' => 'Lax',
                 )
             );

@@ -28,6 +28,27 @@ if ( ! defined( 'WPINC' ) ) {
 }
 
 /**
+ * Detect HTTPS behind reverse proxies (nginx, Hestia, Cloudflare, etc).
+ *
+ * Many hosting panels terminate TLS at the proxy and forward plain HTTP
+ * to PHP-FPM.  Without this fix, is_ssl() returns false, the siteurl
+ * option may be http://, cookies lack the Secure flag, and generated
+ * URLs use the wrong scheme.  We set $_SERVER['HTTPS'] early so every
+ * WordPress function that relies on it behaves correctly.
+ */
+if ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) && 'https' === $_SERVER['HTTP_X_FORWARDED_PROTO'] ) {
+	$_SERVER['HTTPS'] = 'on';
+} elseif ( isset( $_SERVER['HTTP_X_FORWARDED_SSL'] ) && 'on' === $_SERVER['HTTP_X_FORWARDED_SSL'] ) {
+	$_SERVER['HTTPS'] = 'on';
+} elseif ( isset( $_SERVER['HTTP_CF_VISITOR'] ) ) {
+	// Cloudflare: "{\"scheme\":\"https\"}"
+	$cf = json_decode( stripslashes( $_SERVER['HTTP_CF_VISITOR'] ), true );
+	if ( ! empty( $cf['scheme'] ) && 'https' === $cf['scheme'] ) {
+		$_SERVER['HTTPS'] = 'on';
+	}
+}
+
+/**
  * Current plugin version.
  */
 define( 'WPOT_VERSION', '0.1.0' );
@@ -156,6 +177,12 @@ function wpot_activate() {
 	require_once WPOT_PATH . 'includes/class-wpot-db.php';
 	\WPOpenTranslate\DB::create_tables();
 	set_transient( 'wpot_activation_notice', true, 30 );
+
+	// Flag a one-time backfill so content that already existed becomes
+	// translatable without a manual re-save. Handled on the next admin
+	// request by String_Extractor::maybe_backfill_existing_content().
+	update_option( 'wpot_backfill_pending', 1 );
+
 	flush_rewrite_rules();
 }
 

@@ -206,6 +206,12 @@ Core (singleton, boots everything)
 
 ### 6.1 String discovery (save_post)
 ```
+Activation → wpot_activate() sets option `wpot_backfill_pending=1`
+  → String_Extractor::maybe_backfill_existing_content() (on next admin_init)
+    → backfill_existing_content(): scans all existing posts/pages and runs the
+      same extraction as save_post, so content authored BEFORE activation
+      becomes translatable without a manual re-save.
+
 save_post → String_Extractor::extract_from_post()
   → parse post_title, post_excerpt, post_name
   → parse_blocks() → recursive extract_from_blocks()
@@ -231,9 +237,13 @@ render_block filter
 ```
 Request: /it/prodotto/
 
-Rewrite rules (init):
-  → regex: ^(en|it|fr)/(.+?)/?$
-  → query: index.php?wpot_lang=$matches[1]&name=$matches[2]
+Rewrite rules:
+  → Rewrite::add_rewrite_rules() at init: adds language-prefix patterns to $wp_rewrite
+  → Rewrite::maybe_flush_stale_rules() at admin_init: detects when rewrite_rules option is
+    missing wpot patterns (e.g. because flush_rewrite_rules() ran at activation before init)
+    and auto-flushes once/day. Critical for nginx where no .htaccess provides a fallback.
+  → get_real_site_url(): corrects scheme (http→https) when is_ssl() detects TLS but siteurl
+    option still says http — common behind nginx reverse proxies.
 
 Languages::detect_language():
   → get_query_var('wpot_lang') → 'it'
@@ -241,6 +251,13 @@ Languages::detect_language():
 
 Rewrite::filter_post_link():
   → if not default language: prefix /{code} + optionally swap slug via wpot_slugs
+
+Homepage (static front page):
+  → /{lang}/ matches the homepage rewrite rule which only sets wpot_lang.
+    With a static front page (show_on_front=page), Rewrite::resolve_translated_slug()
+    injects page_id=page_on_front so WP renders the front page (not the blog
+    index) and it gets translated in the target language. Canonical redirect
+    is suppressed so the /{lang}/ prefix is preserved.
 ```
 
 ### 6.4 Visual editor mode
@@ -281,6 +298,8 @@ User clicks "Translate Page" admin bar button:
 | `wpot_provider_*_api_url` | option | Provider API endpoint |
 | `wpot_provider_*_api_key` | option | Provider API key |
 | `wpot_activation_notice` | transient | Show admin notice after activation (30s TTL) |
+| `wpot_rewrite_check` | option | Unix timestamp of last rewrite-rules staleness check (once/day auto-flush guard) |
+| `wpot_backfill_pending` | option | `1` = run one-time string extraction of pre-existing content on next admin_init |
 | `wpot_translations_lang_{id}` | transient | Cached translations map (1h TTL) |
 | `wpot_string_map` | transient | hash→string_id lookup map (1h TTL) |
 | `wpot_language` | cookie | User's selected language code |
@@ -317,3 +336,4 @@ docker compose exec -T wordpress sh -c 'for f in $(find /var/www/html/wp-content
 ```
 
 <!-- last-verified: 2026-06-22, reason: Fixed 4 editor bugs — translated slug URL resolution, editor mode language support + translation display, metabox slug placeholder reactivity, Gutenberg switcher fallback-to-default + slug handling. -->
+<!-- last-verified: 2026-07-18, reason: Fixed 3 frontend bugs + 2 nginx production bugs — homepage handler, backfill, rewrite rule auto-flush, HTTPS scheme correction for reverse-proxy, switcher.js robustness, get_language_url() cross-language switcher marker on all non-current links. -->

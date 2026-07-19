@@ -137,7 +137,18 @@ function get_language_url($lang, $current_lang, $default_lang)
     // Get the current relative request path (no domain, no leading/trailing slash).
     // e.g. for /it/mario/ → 'it/mario', for / → ''.
     $request_path = $wp->request;
+
+    // Use get_site_url() — NOT home_url() — as the base so the language prefix
+    // is not injected twice (filter_home_url runs on home_url but not site_url).
     $site_url = get_site_url();
+
+    // Behind an nginx/HTTPS reverse proxy, is_ssl() may detect the encrypted
+    // connection even when the stored siteurl uses http://. Keep URLs in sync
+    // with what the browser actually uses so the switcher doesn't produce
+    // mixed-content warnings or break cookie SameSite enforcement.
+    if (is_ssl() && strpos($site_url, 'https://') !== 0) {
+        $site_url = set_url_scheme($site_url, 'https');
+    }
 
     // Build base path by stripping any existing language prefix from the request.
     $active_codes = array();
@@ -191,11 +202,11 @@ function get_language_url($lang, $current_lang, $default_lang)
     // does not end up after the query string.
     $url = user_trailingslashit($url);
 
-    // If switching FROM a non-default language TO the default
-    // language, add a marker so maybe_redirect_to_language() knows
-    // this was an explicit choice and does not redirect back.
-    if ($default_lang && (int)$lang->id === (int)$default_lang->id
-            && $current_lang && (int)$current_lang->id !== (int)$default_lang->id) {
+    // Always add the lang-switched marker so detect_language() updates
+    // the persistent cookie for the target language. Without this, the
+    // cookie can get stuck on a stale value when the user navigates
+    // between languages via the switcher.
+    if ($current_lang && (int)$lang->id !== (int)$current_lang->id) {
         $url = add_query_arg('wpot_lang_switched', '1', $url);
     }
 

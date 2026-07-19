@@ -34,6 +34,75 @@ class String_Extractor
 
         // SEO meta extraction.
         add_action('save_post', array($this, 'extract_seo_meta'), 30, 3);
+
+        // One-time backfill of content that already existed when the plugin
+        // was activated. Strings are normally discovered on save_post, so
+        // pre-existing posts/pages have no string records and cannot be
+        // translated until re-saved. The activation hook sets a flag; we run
+        // the scan on the next admin request.
+        add_action('admin_init', array($this, 'maybe_backfill_existing_content'));
+    }
+
+    /**
+     * Run the one-time backfill scan if the activation flag is set.
+     */
+    public function maybe_backfill_existing_content()
+    {
+        if (!get_option('wpot_backfill_pending')) {
+            return;
+        }
+
+        // Clear the flag first so a fatal mid-scan can't loop forever.
+        delete_option('wpot_backfill_pending');
+
+        $this->backfill_existing_content();
+    }
+
+    /**
+     * Extract strings from all existing published content.
+     *
+     * Iterates every public post type and re-runs the same extraction that
+     * save_post performs, so content authored before activation becomes
+     * translatable without needing a manual re-save.
+     *
+     * @return int Number of posts scanned.
+     */
+    public function backfill_existing_content()
+    {
+        $post_types = get_post_types(array('public' => true), 'names');
+        unset($post_types['attachment']);
+        if (empty($post_types)) {
+            return 0;
+        }
+
+        $scanned = 0;
+        $paged = 1;
+        $per_page = 100;
+
+        do {
+            $posts = get_posts(
+                array(
+                    'post_type' => array_values($post_types),
+                    'post_status' => array('publish', 'draft', 'pending', 'private'),
+                    'posts_per_page' => $per_page,
+                    'paged' => $paged,
+                    'orderby' => 'ID',
+                    'order' => 'ASC',
+                    'suppress_filters' => true,
+                    'no_found_rows' => true,
+                )
+            );
+
+            foreach ($posts as $post) {
+                $this->extract_from_post($post->ID, $post, true);
+                $this->extract_seo_meta($post->ID, $post, true);
+                $scanned++;
+            }
+
+            $paged++;
+        } while (count($posts) === $per_page);
+
+        return $scanned;
     }
 
     /**

@@ -55,6 +55,49 @@ class Rewrite
 
         // Resolve translated slugs back to original post slugs on incoming requests.
         add_filter('request', array($this, 'resolve_translated_slug'), 5);
+
+        // Auto-flush rewrite rules when the cached option doesn't contain
+        // wpot patterns. This is critical for nginx/PHP-FPM setups where
+        // a stale rewrite_rules option (= no language routes) causes 404s
+        // on every /{lang}/... URL. The activation hook's flush_rewrite_rules()
+        // runs before init, so it can't include rules added at init.
+        // This check runs once per day on admin requests and repairs the
+        // option when it's missing the language patterns.
+        add_action('admin_init', array($this, 'maybe_flush_stale_rules'), 20);
+    }
+
+    /**
+     * Flush rewrite rules when the cached option is missing our patterns.
+     *
+     * The plugin's rewrite rules are added at init (add_rewrite_rules()),
+     * but the flush_rewrite_rules() in the activation hook can't include
+     * them — it fires before init. This leaves the rewrite_rules option
+     * stale until a manual permalink save. This method detects that state
+     * and repairs it automatically, at most once per day.
+     */
+    public function maybe_flush_stale_rules()
+    {
+        // Only check periodically — flushing is expensive.
+        $last_check = get_option('wpot_rewrite_check', 0);
+        if ($last_check && (time() - $last_check) < DAY_IN_SECONDS) {
+            return;
+        }
+        update_option('wpot_rewrite_check', time());
+
+        $rules = get_option('rewrite_rules');
+        if (empty($rules)) {
+            return;
+        }
+
+        // Check if any rule key contains our query var.
+        foreach ($rules as $key => $value) {
+            if (false !== strpos($key, 'wpot_lang')) {
+                return; // Rules are present — nothing to do.
+            }
+        }
+
+        // Rules are stale — flush to regenerate with wpot patterns included.
+        flush_rewrite_rules(false);
     }
 
     /**
@@ -283,9 +326,10 @@ class Rewrite
         $this->languages->set_language_cookie($preferred_lang->code);
 
         // Use site_url() instead of home_url() to avoid filter_home_url
-        // double-prefixing.
+        // double-prefixing. get_real_site_url() corrects the scheme for
+        // HTTPS reverse proxies (nginx→PHP-FPM).
         $request_uri = isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : '/';
-        $target_url = site_url('/' . $preferred_lang->code . $request_uri);
+        $target_url = $this->get_real_site_url() . '/' . $preferred_lang->code . $request_uri;
         $target_url = trailingslashit($target_url);
         wp_safe_redirect($target_url, 302);
         exit;
@@ -366,6 +410,35 @@ class Rewrite
     public function resolve_translated_slug($query_vars)
     {
         $lang_code = isset($query_vars['wpot_lang']) ? $query_vars['wpot_lang'] : '';
+
+        // Homepage handler.
+        //
+        // A language-prefixed root URL (e.g. /it/) matches the homepage
+        // rewrite rule which only sets wpot_lang and no post/term slug.
+        // With a static front page configured, WordPress would otherwise
+        // treat this bare query as the blog index (is_home) and never
+        // render the front page. Detect that case and inject the front
+        // page id so the homepage renders — and gets translated — in the
+        // target language. The homepage typically uses a placeholder slug,
+        // so resolving by page_id (not slug) is the only reliable route.
+        if ($lang_code
+            && empty($query_vars['pagename'])
+            && empty($query_vars['name'])
+            && empty($query_vars['page_id'])
+            && empty($query_vars['category_name'])
+            && empty($query_vars['tag'])
+        ) {
+            if ('page' === get_option('show_on_front')) {
+                $front_id = (int)get_option('page_on_front');
+                if ($front_id) {
+                    $query_vars['page_id'] = $front_id;
+                    // Suppress canonical redirect — WordPress would send
+                    // page_id=front back to '/', dropping the language prefix.
+                    $this->using_translated_slug = true;
+                }
+            }
+            return $query_vars;
+        }
 
         // Which slug var is set? (name for posts, pagename for pages).
         $slug = '';
@@ -578,6 +651,27 @@ class Rewrite
     }
 
     /**
+     * Get the base site URL with scheme corrected for the current connection.
+     *
+     * Behind an nginx reverse proxy with HTTPS termination, the siteurl
+     * option may still say http:// while is_ssl() detects the real
+     * protocol. Returns the site URL with the real scheme so generated
+     * links match what the browser actually uses.
+     *
+     * @return string Site URL in the correct scheme.
+     */
+    private function get_real_site_url()
+    {
+        $url = get_site_url();
+        if (is_ssl() && strpos($url, 'https://') !== 0) {
+            $url = set_url_scheme($url, 'https');
+        } elseif (!is_ssl() && strpos($url, 'https://') === 0) {
+            $url = set_url_scheme($url, 'http');
+        }
+        return $url;
+    }
+
+    /**
      * Get the language-prefixed home URL.
      *
      * @param string $url Original URL.
@@ -611,7 +705,7 @@ class Rewrite
         }
 
         // Path prefix mode.
-        $site_url = get_site_url();
+        $site_url = $this->get_real_site_url();
         $relative = substr($url, strlen($site_url));
 
         return $site_url . '/' . $current->code . $relative;
@@ -657,7 +751,7 @@ class Rewrite
         }
 
         // Path prefix mode.
-        $site_url = get_site_url();
+        $site_url = $this->get_real_site_url();
         $relative = substr($permalink, strlen($site_url));
 
         return $site_url . '/' . $current->code . $relative;
@@ -688,7 +782,7 @@ class Rewrite
             return $termlink;
         }
 
-        $site_url = get_site_url();
+        $site_url = $this->get_real_site_url();
         $relative = substr($termlink, strlen($site_url));
 
         return $site_url . '/' . $current->code . $relative;
