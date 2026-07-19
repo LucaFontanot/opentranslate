@@ -468,6 +468,25 @@
 			var data = JSON.parse(options.data);
 			var defEntry = contentCache[defaultLangId] || originalPost;
 
+			// Ultimate fallback: use the server-localized default content
+			// from wp_localize_script.  Without this, if both the cache
+			// and the snapshot are empty (e.g. editor store not ready at
+			// script load time), translated content would be written back
+			// as post_content — corrupting the original.
+			if (!defEntry || (!defEntry.title && !defEntry.content)) {
+				var serverData = window.wpotEditorData || {};
+				if (serverData.defaultContent || serverData.defaultTitle) {
+					defEntry = {
+						title: serverData.defaultTitle || '',
+						content: serverData.defaultContent || '',
+						excerpt: serverData.defaultExcerpt || '',
+						slug: serverData.defaultSlug || ''
+					};
+					// Populate the cache so future saves don't hit this path.
+					contentCache[defaultLangId] = defEntry;
+				}
+			}
+
 			// Only override if we have a valid default entry.
 			if (defEntry && (defEntry.title || defEntry.content)) {
 				data.title = defEntry.title || data.title;

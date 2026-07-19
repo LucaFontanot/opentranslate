@@ -21,6 +21,13 @@ class Languages
     private $active_languages = null;
 
     /**
+     * Default language object cache (full row).
+     *
+     * @var object|null
+     */
+    private $default_language = null;
+
+    /**
      * Default language ID cache.
      *
      * @var int|null
@@ -109,14 +116,22 @@ class Languages
     /**
      * Get the default language.
      *
+     * Cached at instance level — this query was being called 13,115+ times
+     * per request because is_default(), detect_language(), get_default_id(),
+     * and get_default_code() all hit it without caching.
+     *
      * @return object|null
      */
     public function get_default()
     {
+        if (null !== $this->default_language) {
+            return $this->default_language;
+        }
         global $wpdb;
         $table = $wpdb->prefix . 'wpot_languages';
         // phpcs:ignore WordPress.DB.PreparedSQL
-        return $wpdb->get_row("SELECT * FROM {$table} WHERE is_default = 1 LIMIT 1");
+        $this->default_language = $wpdb->get_row("SELECT * FROM {$table} WHERE is_default = 1 LIMIT 1");
+        return $this->default_language;
     }
 
     /**
@@ -173,6 +188,7 @@ class Languages
 
         if ($inserted) {
             $this->active_languages = null; // Bust cache.
+            $this->default_language = null;
             $this->default_language_id = null;
             return $wpdb->insert_id;
         }
@@ -218,6 +234,7 @@ class Languages
         $updated = $wpdb->update($table, $fields, array('id' => $id), $format, array('%d'));
 
         $this->active_languages = null;
+        $this->default_language = null;
         $this->default_language_id = null;
 
         return false !== $updated;
@@ -253,6 +270,7 @@ class Languages
         $deleted = $wpdb->delete($wpdb->prefix . 'wpot_languages', array('id' => $id), array('%d'));
 
         $this->active_languages = null;
+        $this->default_language = null;
         $this->default_language_id = null;
         $this->current_language = null;
 
@@ -277,6 +295,7 @@ class Languages
         // Set new default.
         $updated = $wpdb->update($table, array('is_default' => 1), array('id' => $id), array('%d'), array('%d'));
 
+        $this->default_language = null;
         $this->default_language_id = null;
 
         return false !== $updated;

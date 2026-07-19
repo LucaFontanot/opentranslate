@@ -292,9 +292,10 @@ class Editor
      * Save individual string translations extracted from translated content.
      *
      * Parses both original and translated content into blocks, extracts text
-     * nodes from each, then pairs them up by position and saves per-string
-     * translations. This matches the context scheme used by String_Extractor
-     * so the frontend translate_block filter can find and replace them.
+     * nodes from each, then matches them by CONTEXT (not by flat-array position)
+     * to save per-string translations.  Context-keyed matching is immune to
+     * missing/extra elements in the translated blocks — a single missing text
+     * node no longer cascades mis-pairings across the entire array.
      *
      * @param int    $post_id            Post ID.
      * @param string $original_content   Original (default language) post_content.
@@ -313,20 +314,33 @@ class Editor
         $original_blocks = parse_blocks($original_content);
         $translated_blocks = parse_blocks($translated_content);
 
-        // Extract text nodes from both, preserving position order.
+        // Extract text nodes from both.
         $original_texts = $this->extract_block_texts($original_blocks, $post_id);
         $translated_texts = $this->extract_block_texts($translated_blocks, $post_id);
 
-        // Pair by position and save translations.
-        $count = min(count($original_texts), count($translated_texts));
-        for ($i = 0; $i < $count; $i++) {
-            $orig = $original_texts[$i];
-            $trans = $translated_texts[$i];
+        // Build a context → translated_text map from the translated blocks.
+        // This decouples matching from array position — a missing element in the
+        // translated content no longer shifts every downstream pairing.
+        $translated_map = array();
+        foreach ($translated_texts as $t) {
+            if (!empty($t['text']) && !empty($t['context'])) {
+                $translated_map[$t['context']] = $t['text'];
+            }
+        }
 
-            if (empty($orig['text']) || empty($trans['text'])) {
+        // Match by context and save translations.
+        foreach ($original_texts as $orig) {
+            if (empty($orig['text']) || empty($orig['context'])) {
                 continue;
             }
-            if ($orig['text'] === $trans['text']) {
+
+            // Only save if a translation exists for this exact context.
+            if (!isset($translated_map[$orig['context']])) {
+                continue;
+            }
+
+            $trans_text = $translated_map[$orig['context']];
+            if (empty($trans_text) || $orig['text'] === $trans_text) {
                 continue; // Not actually translated.
             }
 
@@ -342,7 +356,7 @@ class Editor
                 $post_id
             );
             if ($string) {
-                $this->store->translate($string->id, $language_id, $trans['text'], 'translated');
+                $this->store->translate($string->id, $language_id, $trans_text, 'translated');
             }
         }
     }
@@ -657,8 +671,8 @@ class Editor
     /**
      * Save translations from classic editor metabox.
      *
-     * @param int $post_id Post ID.
-     * @param \WP_Post $post Post object.
+     * @param int      $post_id Post ID.
+     * @param \WP_Post $post    Post object.
      */
     public function save_translations($post_id, $post)
     {
@@ -711,10 +725,9 @@ class Editor
             }
         }
 
-        // Always re-extract strings from post content (for both editors).
-        $extractor = Core::instance()->get_module('string_extractor');
-        if ($extractor) {
-            $extractor->extract_from_post($post_id, $post, true);
-        }
+        // NOTE: String re-extraction is handled by String_Extractor::extract_from_post()
+        // which is hooked to save_post at priority 20 (same as this method but
+        // registered earlier).  We deliberately do NOT call extract_from_post()
+        // here — that would be a duplicate extraction doubling the DB queries.
     }
 }

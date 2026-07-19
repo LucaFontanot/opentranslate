@@ -28,6 +28,16 @@ class String_Store
     private $languages;
 
     /**
+     * In-memory string cache for the current request (hash|context => string object).
+     *
+     * Eliminates duplicate DB queries during save_post extraction and
+     * render_block translation lookups.
+     *
+     * @var array<string, object>
+     */
+    private $string_cache = array();
+
+    /**
      * In-memory translation cache for the current request (string_id => translated_text).
      *
      * @var array|null
@@ -82,6 +92,12 @@ class String_Store
 
         $hash = md5($original_text . $context);
         $context = $context ?: '';
+        $cache_key = $hash . '|' . $context;
+
+        // Check request-level in-memory cache first.
+        if (isset($this->string_cache[$cache_key])) {
+            return $this->string_cache[$cache_key];
+        }
 
         // Try to find existing.
         // phpcs:ignore WordPress.DB.PreparedSQL
@@ -94,6 +110,7 @@ class String_Store
         );
 
         if ($existing) {
+            $this->string_cache[$cache_key] = $existing;
             return $existing;
         }
 
@@ -115,9 +132,13 @@ class String_Store
             return null;
         }
 
-        return $wpdb->get_row(
+        $result = $wpdb->get_row(
             $wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $wpdb->insert_id)
         );
+        if ($result) {
+            $this->string_cache[$cache_key] = $result;
+        }
+        return $result;
     }
 
     /**
@@ -129,16 +150,27 @@ class String_Store
      */
     public function get_string_by_hash($hash, $context = '')
     {
+        $context = $context ?: '';
+        $cache_key = $hash . '|' . $context;
+
+        if (isset($this->string_cache[$cache_key])) {
+            return $this->string_cache[$cache_key];
+        }
+
         global $wpdb;
         $table = $wpdb->prefix . 'wpot_strings';
         // phpcs:ignore WordPress.DB.PreparedSQL
-        return $wpdb->get_row(
+        $result = $wpdb->get_row(
             $wpdb->prepare(
                 "SELECT * FROM {$table} WHERE original_hash = %s AND context = %s",
                 $hash,
                 $context
             )
         );
+        if ($result) {
+            $this->string_cache[$cache_key] = $result;
+        }
+        return $result;
     }
 
     /**
