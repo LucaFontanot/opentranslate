@@ -101,6 +101,24 @@ class DB
 			UNIQUE KEY uniq_att_lang (attachment_id, language_id)
 		) {$charset_collate};";
 
+        // Full per-language content versions — one row per post + language.
+        // Only non-default languages are stored; the default language IS the
+        // WordPress post itself. Missing row = fallback to the default content.
+        $table_content = $wpdb->prefix . 'wpot_content';
+        $sql[] = "CREATE TABLE {$table_content} (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			object_id BIGINT UNSIGNED NOT NULL,
+			language_id INT UNSIGNED NOT NULL,
+			title TEXT DEFAULT NULL,
+			content LONGTEXT DEFAULT NULL,
+			excerpt TEXT DEFAULT NULL,
+			updated_at DATETIME DEFAULT NULL,
+			updated_by BIGINT UNSIGNED DEFAULT NULL,
+			PRIMARY KEY (id),
+			UNIQUE KEY uniq_object_lang (object_id, language_id),
+			KEY idx_language (language_id)
+		) {$charset_collate};";
+
         dbDelta($sql);
 
         // Store current DB version.
@@ -114,7 +132,57 @@ class DB
     {
         $installed_version = get_option('wpot_db_version', '0');
         if (version_compare($installed_version, WPOT_DB_VERSION, '<')) {
+            // One-time migration: the plugin no longer extracts strings from
+            // post content — full per-language content versions replaced the
+            // per-string model. Discard all post-content strings and their
+            // translations (owner decision: translations are recreated
+            // manually). term:% strings are preserved — WooCommerce term
+            // names use source_type 'content' and remain string-translated.
+            self::migrate_content_strings_to_full_versions($installed_version);
+
             self::create_tables();
+        }
+    }
+
+    /**
+     * One-time migration from the string-based content model to full content
+     * versions. Deletes post-content strings (source_type 'content', except
+     * term:% contexts) and their translations. Runs only when upgrading an
+     * existing install from before WPOT_DB_VERSION 1.1.0.
+     *
+     * @param string $installed_version Previously installed DB version.
+     */
+    private static function migrate_content_strings_to_full_versions($installed_version)
+    {
+        if ('0' === $installed_version || version_compare($installed_version, '1.1.0', '>=')) {
+            return;
+        }
+
+        global $wpdb;
+        $strings_table = $wpdb->prefix . 'wpot_strings';
+        $transl_table = $wpdb->prefix . 'wpot_translations';
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL
+        $deleted_ids = $wpdb->get_col(
+            "SELECT id FROM {$strings_table} WHERE source_type = 'content' AND context NOT LIKE 'term:%'"
+        );
+
+        if (!empty($deleted_ids)) {
+            $placeholders = implode(',', array_fill(0, count($deleted_ids), '%d'));
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL
+            $wpdb->query(
+                $wpdb->prepare(
+                    "DELETE FROM {$transl_table} WHERE string_id IN ({$placeholders})",
+                    $deleted_ids
+                )
+            );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL
+            $wpdb->query(
+                $wpdb->prepare(
+                    "DELETE FROM {$strings_table} WHERE id IN ({$placeholders})",
+                    $deleted_ids
+                )
+            );
         }
     }
 
@@ -130,6 +198,7 @@ class DB
             'wpot_translations',
             'wpot_slugs',
             'wpot_media',
+            'wpot_content',
         );
         foreach ($tables as $table) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL

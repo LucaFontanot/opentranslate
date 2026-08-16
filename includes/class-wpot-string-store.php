@@ -1,6 +1,11 @@
 <?php
 /**
- * String store — CRUD for strings and translations, runtime translation injection.
+ * String store — CRUD for strings and translations (gettext, menus, SEO meta).
+ *
+ * Post content/title/excerpt are NOT string-translated anymore — full
+ * per-language versions are stored by Content_Store and swapped in via the
+ * the_posts filter. The only remaining runtime string injection here is
+ * translate_meta() for SEO meta fields.
  *
  * @package WPOpenTranslate
  */
@@ -30,8 +35,7 @@ class String_Store
     /**
      * In-memory string cache for the current request (hash|context => string object).
      *
-     * Eliminates duplicate DB queries during save_post extraction and
-     * render_block translation lookups.
+     * Eliminates duplicate DB queries during gettext/menu/SEO string lookups.
      *
      * @var array<string, object>
      */
@@ -69,56 +73,11 @@ class String_Store
         $this->cache = Core::instance()->get_module('cache');
         $this->languages = Core::instance()->get_module('languages');
 
-        // Runtime translation injection.
-        add_filter('render_block', array($this, 'translate_block'), 10, 2);
-        add_filter('the_content', array($this, 'translate_content_fallback'), 20);
-        add_filter('the_title', array($this, 'translate_title'), 10, 2);
+        // String-level translation is now limited to post META (SEO fields).
+        // Post content/title/excerpt are served as full per-language versions
+        // by Content_Store via the the_posts filter — no render-time string
+        // rewriting of content.
         add_filter('get_post_metadata', array($this, 'translate_meta'), 10, 4);
-
-        // Inject data-wpot-id attributes in editor mode.
-        if ($this->is_editor_mode()) {
-            add_filter('render_block', array($this, 'inject_editor_attributes'), 5, 2);
-            add_action('wp_enqueue_scripts', array($this, 'enqueue_editor_assets'));
-        }
-    }
-
-    /**
-     * Check if we're in visual editor mode.
-     *
-     * @return bool
-     */
-    public function is_editor_mode()
-    {
-        return isset($_GET['wpot_editor']) && current_user_can('manage_options');
-    }
-
-    /**
-     * Preload all strings for a given object_id into the in-memory cache.
-     *
-     * Called before extraction loops to turn N individual SELECT queries
-     * (one per find_or_create_string call) into a single batch query.
-     * After preloading, find_or_create_string hits the in-memory cache
-     * for every existing string — only genuinely new strings need an INSERT.
-     *
-     * @param int $object_id Object ID (post_id, term_id, etc.).
-     */
-    public function preload_for_object($object_id)
-    {
-        global $wpdb;
-        $table = $wpdb->prefix . 'wpot_strings';
-        // phpcs:ignore WordPress.DB.PreparedSQL
-        $results = $wpdb->get_results(
-            $wpdb->prepare("SELECT * FROM {$table} WHERE object_id = %d", $object_id)
-        );
-        if (empty($results)) {
-            return;
-        }
-        foreach ($results as $row) {
-            $cache_key = $row->original_hash . '|' . $row->context;
-            if (!isset($this->string_cache[$cache_key])) {
-                $this->string_cache[$cache_key] = $row;
-            }
-        }
     }
 
     /**
@@ -531,265 +490,6 @@ class String_Store
     }
 
     /**
-     * Apply all available translations for a given language to HTML content.
-     *
-     * Used by the Gutenberg editor REST endpoint to reconstruct translated
-     * post content from individually translated strings.
-     *
-     * @param string $html        Original HTML content.
-     * @param int    $language_id Target language ID.
-     * @return string HTML with translations applied.
-     */
-    public function apply_translations($html, $language_id)
-    {
-        $translations = $this->cache->get_translations_for_language($language_id);
-        if (empty($translations)) {
-            return $html;
-        }
-
-        if (null === $this->string_map) {
-            $this->string_map = $this->cache->get('string_map', array());
-        }
-        if (empty($this->string_map)) {
-            return $html;
-        }
-
-        global $wpdb;
-        $strings_table = $wpdb->prefix . 'wpot_strings';
-
-        // Build replacement map: original_text => translated_text.
-        $replacements = array();
-
-        foreach ($translations as $string_id => $translated_text) {
-            if (empty($translated_text)) {
-                continue;
-            }
-
-            // Use a static cache for string details within this request.
-            static $string_details = array();
-            if (!isset($string_details[$string_id])) {
-                // phpcs:ignore WordPress.DB.PreparedSQL
-                $string_details[$string_id] = $wpdb->get_row(
-                    $wpdb->prepare(
-                        "SELECT original_text, context FROM {$strings_table} WHERE id = %d",
-                        $string_id
-                    )
-                );
-            }
-
-            $detail = $string_details[$string_id];
-            if ($detail && !empty($detail->original_text)) {
-                // Only replace if the string actually appears in the HTML.
-                if (false !== strpos($html, $detail->original_text)) {
-                    $replacements[$detail->original_text] = array(
-                        'translated' => $translated_text,
-                        'segment' => $this->is_html_segment_string($detail->context),
-                    );
-                }
-            }
-        }
-
-        return $this->apply_replacements($html, $replacements);
-    }
-
-    /**
-     * Whether a string context refers to a per-segment custom HTML string.
-     *
-     * @param string $context String context.
-     * @return bool
-     */
-    private function is_html_segment_string($context)
-    {
-        return false !== strpos((string)$context, ':block:core/html:text:');
-    }
-
-    /**
-     * Apply a replacement map to HTML.
-     *
-     * Custom HTML segment strings are short text runs (e.g. "and", "it")
-     * that must only match at word boundaries — a plain str_replace would
-     * corrupt "hand" when translating "and".  Everything else keeps the
-     * original str_replace semantics so existing translations are unaffected.
-     *
-     * @param string $html         HTML content.
-     * @param array  $replacements Map of original => {translated, segment}.
-     * @return string
-     */
-    private function apply_replacements($html, $replacements)
-    {
-        // Sort by length descending to avoid partial replacements.
-        uksort($replacements, function ($a, $b) {
-            return strlen($b) - strlen($a);
-        });
-
-        foreach ($replacements as $original => $entry) {
-            if ($entry['segment']) {
-                // Match only when flanked by non-word characters (or nothing).
-                $pattern = '/(?<![\p{L}\p{N}_])' . preg_quote($original, '/') . '(?![\p{L}\p{N}_])/u';
-                $translated = $entry['translated'];
-                $html = preg_replace_callback(
-                    $pattern,
-                    function () use ($translated) {
-                        return $translated;
-                    },
-                    $html
-                );
-            } else {
-                $html = str_replace($original, $entry['translated'], $html);
-            }
-        }
-
-        return $html;
-    }
-
-    /**
-     * Translate a Gutenberg block via render_block filter.
-     *
-     * @param string $block_content Rendered block HTML.
-     * @param array $block Block data.
-     * @return string
-     */
-    public function translate_block($block_content, $block)
-    {
-        // Skip admin but NOT editor mode — we want translations shown in the visual editor.
-        if (is_admin() && !$this->is_editor_mode()) {
-            return $block_content;
-        }
-
-        // Skip if no text.
-        $stripped = wp_strip_all_tags(trim($block_content));
-        if (empty($stripped)) {
-            return $block_content;
-        }
-
-        $this->load_request_translations();
-        if (empty($this->request_translations)) {
-            return $block_content;
-        }
-
-        // Build context from block info.
-        $block_name = $block['blockName'] ?? 'unknown';
-        $context = 'block:' . $block_name;
-
-        // Try to translate inner text nodes.
-        // Match text nodes in the HTML that are known strings.
-        $block_content = $this->replace_known_strings_in_html($block_content, $context);
-
-        return $block_content;
-    }
-
-    /**
-     * Fallback content translation for non-block content.
-     *
-     * @param string $content Post content.
-     * @return string
-     */
-    public function translate_content_fallback($content)
-    {
-        // Apply translations in editor mode too.
-        if (is_admin() && !$this->is_editor_mode()) {
-            return $content;
-        }
-
-        global $post;
-        if (!$post) {
-            return $content;
-        }
-
-        $this->load_request_translations();
-        if (empty($this->request_translations)) {
-            return $content;
-        }
-
-        $context = 'post:' . $post->ID . ':content';
-        return $this->replace_known_strings_in_html($content, $context);
-    }
-
-    /**
-     * Replace known translatable strings in HTML content.
-     *
-     * @param string $html HTML content.
-     * @param string $context Base context for matching.
-     * @return string
-     */
-    private function replace_known_strings_in_html($html, $context = '')
-    {
-        // Get all known strings and their translations.
-        // We build a map of original_text => translated_text for fast replacement.
-        global $wpdb;
-        $strings_table = $wpdb->prefix . 'wpot_strings';
-        $transl_table = $wpdb->prefix . 'wpot_translations';
-        $current_lang = $this->languages->get_current();
-
-        if (!$current_lang) {
-            return $html;
-        }
-
-        // Use the request-level string map (loaded once, no transient hit).
-        if (null === $this->string_map) {
-            $this->string_map = $this->cache->get('string_map', array());
-        }
-        $str_ids = array_values($this->string_map);
-
-        if (empty($str_ids) || empty($this->request_translations)) {
-            return $html;
-        }
-
-        // Build replacement map: original_text => translated_text.
-        $replacements = array();
-        foreach ($this->request_translations as $string_id => $translated) {
-            // We need the original text for this string_id.
-            // This is a reverse lookup — we already have string_id, need original_text.
-            // The map is hash => string_id, so we need string_id => original_text.
-            // Let's use a request-level cache for string details.
-            static $string_details = array();
-
-            if (!isset($string_details[$string_id])) {
-                // phpcs:ignore WordPress.DB.PreparedSQL
-                $string_details[$string_id] = $wpdb->get_row(
-                    $wpdb->prepare(
-                        "SELECT original_text, context FROM {$strings_table} WHERE id = %d",
-                        $string_id
-                    )
-                );
-            }
-
-            $detail = $string_details[$string_id];
-            if ($detail && !empty($translated)) {
-                // Only replace if the string actually appears in the HTML.
-                if (false !== strpos($html, $detail->original_text)) {
-                    $replacements[$detail->original_text] = array(
-                        'translated' => $translated,
-                        'segment' => $this->is_html_segment_string($detail->context),
-                    );
-                }
-            }
-        }
-
-        return $this->apply_replacements($html, $replacements);
-    }
-
-    /**
-     * Translate post title.
-     *
-     * @param string $title Post title.
-     * @param int $post_id Post ID.
-     * @return string
-     */
-    public function translate_title($title, $post_id = 0)
-    {
-        // Skip admin but NOT editor mode.
-        if ((is_admin() && !$this->is_editor_mode()) || empty($title)) {
-            return $title;
-        }
-
-        $context = 'post:' . $post_id . ':title';
-        $translated = $this->get_translation($title, $context);
-
-        return $translated ?: $title;
-    }
-
-    /**
      * Translate post meta values (for SEO plugins).
      *
      * @param mixed $value Meta value (null = not yet filtered).
@@ -806,7 +506,7 @@ class String_Store
             return $value;
         }
 
-        if (is_admin() || $this->is_editor_mode()) {
+        if (is_admin()) {
             return $value;
         }
 
@@ -829,130 +529,6 @@ class String_Store
         }
 
         return $value;
-    }
-
-    /**
-     * Inject data-wpot-id attributes for visual editor.
-     *
-     * @param string $block_content Block HTML.
-     * @param array $block Block data.
-     * @return string
-     */
-    public function inject_editor_attributes($block_content, $block)
-    {
-        $stripped = wp_strip_all_tags(trim($block_content));
-        if (empty($stripped)) {
-            return $block_content;
-        }
-
-        $original_text = $stripped;
-        $block_name = $block['blockName'] ?? 'unknown';
-        $context = 'block:' . $block_name;
-        $hash = md5($original_text . $context);
-
-        // Find or create the string record.
-        $string = $this->find_or_create_string($original_text, $context, 'content');
-        if (!$string) {
-            return $block_content;
-        }
-
-        // Determine display text: use translation for current editor language if available.
-        $display_text = $original_text;
-        $translated = '';
-        $transl_status = '';
-
-        $editor_lang_id = $this->get_editor_language_id();
-        if ($editor_lang_id) {
-            $existing = $this->translate($string->id, $editor_lang_id);
-            if ($existing && !empty($existing->translated_text)) {
-                $display_text = $existing->translated_text;
-                $translated = $existing->translated_text;
-                $transl_status = $existing->status;
-            }
-        }
-
-        $attrs = ' data-wpot-id="' . esc_attr($string->id) . '"';
-        $attrs .= ' data-wpot-hash="' . esc_attr($hash) . '"';
-        $attrs .= ' data-wpot-original="' . esc_attr($original_text) . '"';
-        if ($transl_status) {
-            $attrs .= ' data-wpot-translated="' . esc_attr($transl_status) . '"';
-        }
-        if ($translated) {
-            $attrs .= ' data-wpot-translated-text="' . esc_attr($translated) . '"';
-        }
-
-        $block_content = str_replace(
-            $original_text,
-            '<span' . $attrs . '>' . esc_html($display_text) . '</span>',
-            $block_content
-        );
-
-        return $block_content;
-    }
-
-    /**
-     * Get the editor language ID from the query parameter or fallback to current language.
-     *
-     * @return int|null Language ID or null if no language context is available.
-     */
-    public function get_editor_language_id()
-    {
-        // Use explicit editor language parameter if set.
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        if (isset($_GET['wpot_editor_lang'])) {
-            $lang_id = (int)$_GET['wpot_editor_lang'];
-            if ($lang_id > 0) {
-                return $lang_id;
-            }
-        }
-
-        // Fallback: current detected language.
-        $current = $this->languages->get_current();
-        return $current ? (int)$current->id : null;
-    }
-
-    /**
-     * Enqueue the visual editor script and localize data.
-     */
-    public function enqueue_editor_assets()
-    {
-        wp_enqueue_script(
-            'wpot-editor',
-            WPOT_URL . 'assets/js/editor.js',
-            array(),
-            WPOT_VERSION,
-            true
-        );
-
-        $editor_lang_id = $this->get_editor_language_id();
-        $current_lang = $this->languages->get_current();
-        $default_lang = $this->languages->get_default();
-        $all_languages = $this->languages->get_active();
-
-        $languages_data = array_map(
-            function ($lang) use ($default_lang) {
-                return array(
-                    'id' => (int)$lang->id,
-                    'code' => $lang->code,
-                    'name' => $lang->name,
-                    'isDefault' => $default_lang && (int)$lang->id === (int)$default_lang->id,
-                );
-            },
-            $all_languages
-        );
-
-        wp_localize_script(
-            'wpot-editor',
-            'wpotEditor',
-            array(
-                'apiUrl' => rest_url('wpot/v1/'),
-                'nonce' => wp_create_nonce('wp_rest'),
-                'currentLanguageId' => $current_lang ? (int)$current_lang->id : 0,
-                'defaultLanguageId' => $default_lang ? (int)$default_lang->id : 0,
-                'editorLanguageId' => $editor_lang_id ?: ($current_lang ? (int)$current_lang->id : 0),
-                'languages' => $languages_data,
-            )
-        );
     }
 
     /**

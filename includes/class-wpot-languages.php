@@ -277,6 +277,8 @@ class Languages
         $wpdb->delete($wpdb->prefix . 'wpot_slugs', array('language_id' => $id), array('%d'));
         // Delete media translations for this language.
         $wpdb->delete($wpdb->prefix . 'wpot_media', array('language_id' => $id), array('%d'));
+        // Delete full content versions for this language.
+        $wpdb->delete($wpdb->prefix . 'wpot_content', array('language_id' => $id), array('%d'));
         // Delete the language itself.
         $deleted = $wpdb->delete($wpdb->prefix . 'wpot_languages', array('id' => $id), array('%d'));
 

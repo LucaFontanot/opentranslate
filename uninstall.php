@@ -20,7 +20,6 @@ delete_option( 'wpot_db_version' );
 delete_option( 'wpot_url_mode' );
 delete_option( 'wpot_hide_default_prefix' );
 delete_option( 'wpot_auto_detect' );
-delete_option( 'wpot_backfill_pending' );
 delete_option( 'wpot_rewrite_check' );
 
 // Clear scheduled hooks.

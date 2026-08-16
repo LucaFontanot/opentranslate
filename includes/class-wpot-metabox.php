@@ -174,17 +174,6 @@ class Metabox
                 continue;
             }
             $this->rewrite->set_translated_slug($post_id, $post->post_type, $lang_id, $translated_slug);
-
-            // Also register as a translatable string.
-            $store = Core::instance()->get_module('string_store');
-            if ($store) {
-                $store->find_or_create_string(
-                    $post->post_name,
-                    'post:' . $post_id . ':slug',
-                    'slug',
-                    $post_id
-                );
-            }
         }
     }
 

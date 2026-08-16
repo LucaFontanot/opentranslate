@@ -20,7 +20,6 @@ class Admin_Menu
     {
         add_action('admin_menu', array($this, 'register_admin_pages'));
         add_action('admin_enqueue_scripts', array($this, 'enqueue_admin_assets'));
-        add_action('admin_bar_menu', array($this, 'add_admin_bar_translate_button'), 100);
 
         // Handle activation notice.
         add_action('admin_notices', array($this, 'activation_notice'));
@@ -130,54 +129,6 @@ class Admin_Menu
                                 'confirmDelete' => __('Are you sure you want to delete this language? All translations for this language will be permanently removed.', 'wp-opentranslate'),
                                 'noLanguages' => __('No languages configured. Add your first language to start translating.', 'wp-opentranslate'),
                                 'noStrings' => __('No strings found. Strings will appear here as they are discovered on your site.', 'wp-opentranslate'),
-                        ),
-                )
-        );
-    }
-
-    /**
-     * Add "Translate This Page" button to admin bar.
-     *
-     * @param \WP_Admin_Bar $admin_bar Admin bar object.
-     */
-    public function add_admin_bar_translate_button($admin_bar)
-    {
-        if (!is_singular() && !is_front_page()) {
-            return;
-        }
-
-        if (!current_user_can('manage_options')) {
-            return;
-        }
-
-        $post_id = get_the_ID();
-        if (!$post_id) {
-            return;
-        }
-
-        // Include the current language so the editor opens in the right language.
-        $languages_module = Core::instance()->get_module('languages');
-        $editor_args = array(
-                'wpot_editor' => 1,
-                'post_id' => $post_id,
-        );
-        if ($languages_module) {
-            $current_lang = $languages_module->get_current();
-            if ($current_lang) {
-                $editor_args['wpot_editor_lang'] = (int)$current_lang->id;
-            }
-        }
-
-        $editor_url = add_query_arg($editor_args, get_permalink($post_id));
-
-        $admin_bar->add_menu(
-                array(
-                        'id' => 'wpot-translate',
-                        'title' => __('Translate Page', 'wp-opentranslate'),
-                        'href' => $editor_url,
-                        'meta' => array(
-                                'class' => 'wpot-admin-bar-translate',
-                                'target' => '_blank',
                         ),
                 )
         );
@@ -364,7 +315,7 @@ class Admin_Menu
         <div class="wrap wpot-admin-wrap">
             <h1><?php esc_html_e('String Translation', 'wp-opentranslate'); ?></h1>
             <p class="description">
-                <?php esc_html_e('Translate all the strings discovered on your site — content, plugins, themes, menus, SEO metadata.', 'wp-opentranslate'); ?>
+                <?php esc_html_e('Translate strings from plugins, themes, menus, widgets, SEO metadata and media. Page and post content is translated with full versions directly in the post editor — use the language tabs there.', 'wp-opentranslate'); ?>
             </p>
 
             <div id="wpot-strings-app">

@@ -214,11 +214,16 @@ class Translatepress extends Migration_Base
                     continue;
                 }
 
+                // TranslatePress stores per-string translations; the plugin
+                // now uses full per-language content versions for posts, so
+                // only gettext strings (block_type != 0) can be imported.
+                // Content strings would be dead rows — skip them.
+                if (0 === (int)$row->block_type) {
+                    continue;
+                }
+
                 $context = 'trp:' . ($row->block_type ?? 'string');
                 $source_type = 'gettext';
-                if (0 === (int)$row->block_type) {
-                    $source_type = 'content';
-                }
 
                 if ($this->dry_run) {
                     $this->result['strings']++;

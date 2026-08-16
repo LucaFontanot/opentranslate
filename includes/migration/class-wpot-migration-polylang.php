@@ -206,9 +206,6 @@ class Polylang extends Migration_Base
                 continue;
             }
 
-            // Register source strings.
-            $this->register_post_strings($source_post, $source_lang);
-
             // For each translation, translate the strings.
             for ($i = 1; $i < count($group_posts); $i++) {
                 $trans_id = $group_posts[$i];
@@ -229,27 +226,22 @@ class Polylang extends Migration_Base
                     continue;
                 }
 
-                // Migrate title.
-                if (!empty($trans_post->post_title)) {
-                    $string = $store->find_or_create_string($source_post->post_title, 'post:' . $source_id . ':title', 'content', $source_id);
-                    if ($string && !$this->dry_run) {
-                        $store->translate($string->id, $tgt_lang_obj->id, $trans_post->post_title);
+                // Migrate the full content version into wp_wpot_content.
+                // The plugin stores whole per-language versions now — the
+                // Polylang translated post maps 1:1.
+                if (!$this->dry_run) {
+                    $content_store = \WPOpenTranslate\Core::instance()->get_module('content_store');
+                    if ($content_store && $content_store->save_version(
+                        $source_id,
+                        $tgt_lang_obj->id,
+                        $trans_post->post_title,
+                        $trans_post->post_content,
+                        $trans_post->post_excerpt
+                    )) {
                         $this->result['translations']++;
                     }
-                }
-
-                // Migrate content.
-                if (!empty($trans_post->post_content)) {
-                    $stripped_source = wp_strip_all_tags($source_post->post_content);
-                    $stripped_trans = wp_strip_all_tags($trans_post->post_content);
-
-                    if (!empty($stripped_source) && !empty($stripped_trans)) {
-                        $string = $store->find_or_create_string($stripped_source, 'post:' . $source_id . ':content', 'content', $source_id);
-                        if ($string && !$this->dry_run) {
-                            $store->translate($string->id, $tgt_lang_obj->id, $stripped_trans);
-                            $this->result['translations']++;
-                        }
-                    }
+                } else {
+                    $this->result['translations']++;
                 }
 
                 // Migrate slug.
@@ -345,28 +337,4 @@ class Polylang extends Migration_Base
         return $terms[0]->slug;
     }
 
-    /**
-     * Register post strings for migration.
-     *
-     * @param \WP_Post $post Post object.
-     * @param string $lang_code Language code.
-     */
-    private function register_post_strings($post, $lang_code)
-    {
-        $store = \WPOpenTranslate\Core::instance()->get_module('string_store');
-        if (!$store) {
-            return;
-        }
-
-        $store->find_or_create_string($post->post_title, 'post:' . $post->ID . ':title', 'content', $post->ID);
-        if (!empty($post->post_excerpt)) {
-            $store->find_or_create_string($post->post_excerpt, 'post:' . $post->ID . ':excerpt', 'content', $post->ID);
-        }
-        if (!empty($post->post_content)) {
-            $stripped = wp_strip_all_tags($post->post_content);
-            if (!empty($stripped)) {
-                $store->find_or_create_string($stripped, 'post:' . $post->ID . ':content', 'content', $post->ID);
-            }
-        }
-    }
 }

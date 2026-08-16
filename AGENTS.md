@@ -21,19 +21,30 @@
 
 ## 2. Architectural decisions (non-negotiables)
 
-### 2.1 String-based, no content duplication
-- **One post serves all languages.** No duplicate posts, no separate slugs per language as separate entities.
+### 2.1 Full per-language content versions, no content duplication
+- **One post serves all languages.** The default-language version IS the WordPress
+  post; every other language gets a full (title, content, excerpt) row in
+  `wp_wpot_content`. Missing row = the default content is served.
+- **The USER authors version A and version B** — the plugin never derives one
+  from the other. No string extraction from content, no render-time content
+  rewriting, no post-processing of saved pages. Editing A never touches B and
+  vice versa.
 - Translated slugs live in `wp_wpot_slugs` and are resolved at URL-routing time.
-- This is the #1 differentiator vs Polylang.
 
-### 2.2 Extraction at save time, not runtime HTML parsing
-- Strings are extracted from Gutenberg blocks / classic HTML **on `save_post`**, not by intercepting the final HTML output.
-- `render_block` filter injects translations at render time via hash lookup.
-- Fallback `the_content` scanner exists for page builders but is cached aggressively.
-- This is the #1 differentiator vs TranslatePress (performance).
+### 2.2 Content swap at query time, strings only for non-content
+- `Content_Store` swaps post_content/post_title/post_excerpt on the `the_posts`
+  filter (main query, frontend, non-default language) — BEFORE any rendering,
+  so blocks, page builders and excerpts all see the correct version.
+- `single_post_title` filter translates the document `<title>` (the queried
+  object is snapshotted at parse time and is a different WP_Post instance than
+  the one `the_posts` swaps).
+- The string system (`wp_wpot_strings`/`wp_wpot_translations`) survives ONLY
+  for: gettext (plugin/theme strings), menus, widgets, SEO meta, media alt,
+  and auto-translate of those. `String_Store::translate_meta()` is the only
+  remaining runtime string injection (SEO meta fields).
 
 ### 2.3 Custom tables, not post-meta or taxonomies
-- 5 custom tables (see §3). No `meta_query` bottlenecks. Direct indexed lookups on `string_id + language_id`.
+- 6 custom tables (see §3). No `meta_query` bottlenecks. Direct indexed lookups.
 - Foreign keys at application level (WP dbDelta doesn't enforce them reliably across MySQL versions).
 
 ### 2.4 Unlimited languages, free forever
@@ -68,12 +79,15 @@
 | id | BIGINT UNSIGNED PK | |
 | original_hash | CHAR(32) | `md5(original_text + context)` |
 | original_text | LONGTEXT | Always in default language |
-| context | VARCHAR(190) | e.g. `post:123:title`, `gettext:woocommerce`, `block:core/paragraph` |
-| source_type | ENUM | `content`, `gettext`, `menu`, `widget`, `seo_meta`, `image_alt`, `slug`, `option` |
+| context | VARCHAR(190) | e.g. `gettext:woocommerce`, `menu:5:item:12:title`, `post:123:seo:yoast_title`, `term:8:name` |
+| source_type | ENUM | `content` (terms only), `gettext`, `menu`, `widget`, `seo_meta`, `image_alt`, `slug`, `option` |
 | object_id | BIGINT NULL | Related post_id / term_id |
 | domain | VARCHAR(60) NULL | Text domain for gettext strings |
 | created_at | DATETIME | |
 | **Unique:** | `(original_hash, context)` | |
+
+**NO post content strings.** Post title/content/excerpt/slug are never stored
+here — full versions live in `wp_wpot_content`.
 
 ### `wp_wpot_translations`
 | Column | Type | Notes |
@@ -87,6 +101,23 @@
 | updated_by | BIGINT UNSIGNED | user_id |
 | **Unique:** | `(string_id, language_id)` | |
 | **Indexes:** | `(language_id, status)`, `(string_id, status)` | |
+
+### `wp_wpot_content` (full per-language content versions)
+| Column | Type | Notes |
+|---|---|---|
+| id | BIGINT UNSIGNED PK | |
+| object_id | BIGINT UNSIGNED | Original post_id |
+| language_id | INT UNSIGNED | Non-default languages only |
+| title | TEXT | Full translated title |
+| content | LONGTEXT | Full Gutenberg block markup (raw, like post_content) |
+| excerpt | TEXT | Full translated excerpt |
+| updated_at | DATETIME | |
+| updated_by | BIGINT UNSIGNED | user_id |
+| **Unique:** | `(object_id, language_id)` | |
+| **Index:** | `(language_id)` | |
+
+The default language IS the WordPress post — it is never stored here.
+Missing row = default content served. Empty fields fall back per-field.
 
 ### `wp_wpot_slugs`
 | Column | Type | Notes |
@@ -125,38 +156,39 @@ wp-opentranslate/
 ├── .github/workflows/ci.yml          # GitHub Actions CI
 ├── includes/
 │   ├── class-wpot-core.php           # Singleton, boots all modules
-│   ├── class-wpot-db.php             # Schema creation/upgrade/drop
+│   ├── class-wpot-db.php             # Schema creation/upgrade/drop (6 tables)
 │   ├── class-wpot-languages.php      # Language CRUD + detection (URL, cookie, subdomain, Accept-Language)
 │   ├── class-wpot-cache.php          # Object cache + transient wrapper
 │   ├── class-wpot-rewrite.php        # URL prefix rules + slug resolution + subdomain mode
-│   ├── class-wpot-string-store.php   # String/translation CRUD + runtime injection
-│   ├── class-wpot-string-extractor.php # Gutenberg/HTML string discovery
+│   ├── class-wpot-content-store.php  # Full per-language content versions + the_posts swap
+│   ├── class-wpot-string-store.php   # String/translation CRUD (gettext, menus, SEO meta)
+│   ├── class-wpot-string-extractor.php # Non-content string discovery (terms, menus, SEO, media alt)
 │   ├── class-wpot-gettext.php        # gettext hooks for plugin/theme strings
 │   ├── class-wpot-seo.php            # hreflang, canonical, OG
-│   ├── class-wpot-rest-api.php       # 11 REST endpoints
+│   ├── class-wpot-rest-api.php       # REST endpoints (strings, languages, slugs, stats)
+│   ├── class-wpot-editor.php         # Gutenberg language tabs REST + classic metabox
 │   ├── class-wpot-admin-menu.php     # Admin pages + settings
 │   ├── class-wpot-metabox.php        # Slug translation metabox in post editor
-│   ├── class-wpot-auto-translate.php # Auto-translation engine
+│   ├── class-wpot-auto-translate.php # Auto-translation engine (strings only)
 │   ├── class-wpot-providers.php      # LibreTranslate, Google, DeepL providers
 │   ├── class-wpot-cli.php            # WP-CLI commands
 │   ├── class-wpot-menus.php          # Per-language nav menus
-│   ├── class-wpot-providers.php      # Translation API providers
 │   ├── compat/
 │   │   ├── class-wpot-compat-yoast.php       # Yoast SEO bridge
 │   │   ├── class-wpot-compat-rankmath.php    # Rank Math bridge
 │   │   ├── class-wpot-compat-woocommerce.php # Deep WooCommerce (emails, checkout, attributes, variations)
-│   │   └── class-wpot-compat-elementor.php   # Elementor bridge
+│   │   └── class-wpot-compat-elementor.php   # Elementor — loading stub (see limitations §9)
 │   └── migration/
 │       ├── class-wpot-migration-base.php
-│       ├── class-wpot-migration-polylang.php
-│       └── class-wpot-migration-translatepress.php
+│       ├── class-wpot-migration-polylang.php      # imports full versions into wp_wpot_content
+│       └── class-wpot-migration-translatepress.php # gettext strings only
 ├── public/
 │   └── class-wpot-switcher.php       # Shortcode + widget + block
 ├── assets/
 │   ├── css/admin.css
 │   ├── css/switcher.css
 │   ├── js/admin.js                   # Admin UI (languages, strings table, settings)
-│   ├── js/editor.js                  # Visual editor overlay (iframe)
+│   ├── js/gutenberg-language-switcher.js # Gutenberg per-language tabs (A/B versions)
 │   ├── js/switcher.js                # Frontend switcher
 │   └── js/block-switcher.js          # Gutenberg switcher block
 ├── tests/
@@ -186,51 +218,61 @@ Core (singleton, boots everything)
  ├── Languages       (detects current language from URL/subdomain/cookie/header)
  ├── Cache           (wraps wp_cache_* + transients)
  ├── Rewrite         (depends on Languages for active codes — path prefix + subdomain modes)
- ├── String_Store    (depends on Cache, Languages — core translation engine)
- ├── String_Extractor (depends on String_Store — calls find_or_create_string)
+ ├── String_Store    (depends on Cache, Languages — gettext/menu/SEO string engine)
+ ├── String_Extractor (depends on String_Store — terms, menus, SEO, media alt only)
+ ├── Content_Store   (depends on Languages — full per-language versions + the_posts swap)
  ├── Gettext         (depends on String_Store, Languages)
  ├── SEO             (depends on Languages, uses Rewrite for slug URLs)
  ├── REST_API        (depends on String_Store, Languages, Rewrite)
+ ├── Editor          (depends on Content_Store, Languages, Rewrite — Gutenberg tabs REST + classic metabox)
  ├── Admin_Menu      (admin only — depends on Languages, String_Store, Cache)
- ├── Metabox         (admin only — depends on Languages, Rewrite, String_Store)
+ ├── Metabox         (admin only — depends on Languages, Rewrite)
  ├── Auto_Translate  (admin only — depends on String_Store, Languages — loads Providers)
  ├── CLI             (WP-CLI only — depends on all core modules)
  ├── Menus           (depends on Languages, String_Store)
  ├── Compat/*        (depends on String_Store via Core::get_module)
- └── Migration/*     (standalone — reads source plugin data, writes via store/languages/rewrite)
+ └── Migration/*     (Polylang writes Content_Store; TranslatePress writes gettext strings)
 ```
 
 ---
 
 ## 6. Key data flows
 
-### 6.1 String discovery (save_post)
+### 6.1 Content versions (author → editor → frontend)
 ```
-Activation → wpot_activate() sets option `wpot_backfill_pending=1`
-  → String_Extractor::maybe_backfill_existing_content() (on next admin_init)
-    → backfill_existing_content(): scans all existing posts/pages and runs the
-      same extraction as save_post, so content authored BEFORE activation
-      becomes translatable without a manual re-save.
+User creates page in default language → saved as the WordPress post (A).
 
-save_post → String_Extractor::extract_from_post()
-  → parse post_title, post_excerpt, post_name
-  → parse_blocks() → recursive extract_from_blocks()
-    → for each block: extract text attrs + innerHTML text nodes
-    → String_Store::find_or_create_string(text, context, source_type, object_id)
-  → extract SEO meta (Yoast/RankMath post meta)
-  → extract featured image alt
+User switches to language tab B in Gutenberg (gutenberg-language-switcher.js):
+  → GET /wpot/v1/post-content/{id}/all
+    → Content_Store::get_version() per language — stored version or empty
+      (JS falls back to default_* fields)
+  → user authors the FULL B version (title, content, excerpt)
+  → save: editor.preSavePost backstop keeps post_content = A
+  → POST /wpot/v1/post-content/{id}/bulk
+    → Content_Store::save_version() — upserts the full B row into
+      wp_wpot_content, verbatim. No extraction, no pairing, no post-processing.
+
+Post deleted → delete_post hook → Content_Store::delete_versions().
 ```
 
-### 6.2 Runtime translation (frontend request)
+### 6.2 Runtime serving (frontend request)
 ```
-template_redirect
+parse_request (priority 1)
   → Languages::detect_language() — sets current language from URL/cookie/header
   → switch_to_locale(current->locale)
 
-render_block filter
-  → String_Store::translate_block()
-    → load_request_translations() — bulk-fetch from cache or DB for current language
-    → replace_known_strings_in_html() — str_replace longest-match-first
+the_posts filter (Content_Store::translate_posts) — main query only, not
+  admin, not REST, not preview, non-default language only:
+  → ONE batched SELECT of wp_wpot_content rows for the query's post IDs
+  → swap post_content/post_title/post_excerpt (empty fields fall back to A)
+  → all rendering downstream (blocks, builders, excerpts) sees the B version
+
+single_post_title filter (Content_Store::filter_single_post_title)
+  → document <title> uses the B title (queried object is a separate
+    WP_Post instance snapshotted at parse time — see §2.2)
+
+Strings (gettext / menus / SEO meta) still resolve via
+String_Store::get_translation() at their own hook sites.
 ```
 
 ### 6.3 URL routing
@@ -260,33 +302,15 @@ Homepage (static front page):
     is suppressed so the /{lang}/ prefix is preserved.
 ```
 
-### 6.4 Visual editor mode
-```
-User clicks "Translate Page" admin bar button:
-  → opens /page/?wpot_editor=1&post_id=N
-  → String_Store::is_editor_mode() → true
-  → render_block filter injects <span data-wpot-id="..." data-wpot-hash="..."> wrappers
-  → assets/js/editor.js loads, creates sidebar overlay
-  → click on any data-wpot-id element → open editor
-  → save → POST /wp-json/wpot/v1/translations → String_Store::translate()
-```
-
-### 6.5 Gutenberg tab switcher save protection
+### 6.4 Gutenberg tab switcher save protection
 ```
 Non-default tab → lockPostSaving('wpot-non-default-lang') disables the save BUTTON only.
 WP 7.0+ savePost action does NOT check the lock — Ctrl+S / Preview can still save.
 Backstop: wp.hooks.addFilter('editor.preSavePost') in gutenberg-language-switcher.js
 swaps post.content/title/excerpt back to contentCache[defaultLangId] before the
-REST save. Non-default edits are cached per tab and bulk-saved as translations
-on the save falling edge via POST /wpot/v1/post-content/{id}/bulk.
-
-Custom HTML (core/html) blocks: strings are extracted PER TEXT SEGMENT between
-tags ("Hello", "world" — not merged "Hello world"), because merged strings
-never appear literally in markup with nested tags and str_replace could not
-match them. Segments are replaced with word-boundary regex
-(apply_replacements()) so short strings ("and", "it") don't corrupt other
-words. Both String_Extractor and Editor::extract_block_texts() must use the
-same segmentation or positional pairing breaks.
+REST save — post_content must ALWAYS hold the default language. Non-default
+edits are cached per tab and bulk-saved as full versions on the save falling
+edge via POST /wpot/v1/post-content/{id}/bulk.
 ```
 
 ---
@@ -317,22 +341,33 @@ same segmentation or positional pairing breaks.
 | `wpot_provider_*_api_key` | option | Provider API key |
 | `wpot_activation_notice` | transient | Show admin notice after activation (30s TTL) |
 | `wpot_rewrite_check` | option | Unix timestamp of last rewrite-rules staleness check (once/day auto-flush guard) |
-| `wpot_backfill_pending` | option | `1` = run one-time string extraction of pre-existing content on next admin_init |
-| `wpot_translations_lang_{id}` | transient | Cached translations map (1h TTL) |
+| `wpot_translations_lang_{id}` | transient | Cached gettext/menu/SEO string translations map (1h TTL) |
 | `wpot_string_map` | transient | hash→string_id lookup map (1h TTL) |
 | `wpot_language` | cookie | User's selected language code |
+
+Content versions are NOT transient-cached (big payloads): object-cache-only key
+`content_post_{id}` (group `wpot`), invalidated in save_version/delete_versions.
 
 ---
 
 ## 9. Known limitations & future work
 
+- **A and B intentionally diverge**: editing A does NOT propagate to B and vice
+  versa. The user maintains both versions (by design, not a bug).
+- **Search** matches the default (A) content only — the swap happens after the
+  SQL query runs.
+- **Meta-based builders** (Elementor `_elementor_data` etc.) are not covered by
+  the the_posts swap — their content lives in post meta. Block-based builders
+  (Greenshift, standard Gutenberg) work.
 - **Subdomain mode** is implemented but needs DNS setup guidance.
 - **Fuzzy matching** for similar strings not implemented (translation memory).
-- **Migration scripts** exist for Polylang and TranslatePress (WP-CLI only, no admin UI yet).
+- **Migration scripts** exist for Polylang (imports full versions into
+  wp_wpot_content) and TranslatePress (gettext strings only — its per-string
+  dictionary cannot be converted to full versions) — WP-CLI only.
 - **Menu-per-language** implemented (cloning + mapping). String-based menu item translation also available.
 - **Deep WooCommerce** — emails, checkout fields, attributes, variations, product tabs, shipping methods, REST API compat all implemented.
 - **WP-CLI commands** — full set: `wp wpot language|string|translate|slug|cache|migration|stats`.
-- **Auto-translation** — LibreTranslate (free self-hosted), Google Cloud Translation, DeepL providers all implemented.
+- **Auto-translation** — LibreTranslate (free self-hosted), Google Cloud Translation, DeepL providers all implemented (strings only; content auto-translation is future work).
 - **PHPUnit tests** — 4 test suites with 30+ tests (Languages, String_Store, DB Schema, Rewrite).
 - **CI pipeline** — GitHub Actions with PHP lint, PHPCS, PHPUnit matrix (PHP 7.4-8.2, WP 6.4-6.7), E2E skeleton.
 - **Plural forms** in ngettext only handle singular (not full plural rules).
@@ -360,4 +395,4 @@ docker compose exec -T wordpress sh -c 'for f in $(find /var/www/html/wp-content
 <!-- last-verified: 2026-06-22, reason: Fixed 4 editor bugs — translated slug URL resolution, editor mode language support + translation display, metabox slug placeholder reactivity, Gutenberg switcher fallback-to-default + slug handling. -->
 <!-- last-verified: 2026-07-18, reason: Fixed 3 frontend bugs + 2 nginx production bugs — homepage handler, backfill, rewrite rule auto-flush, HTTPS scheme correction for reverse-proxy, switcher.js robustness, get_language_url() cross-language switcher marker on all non-current links. -->
 <!-- last-verified: 2026-07-20, reason: Fixed 3 rewrite/slug bugs — (1) maybe_flush_stale_rules checked $key instead of $value for wpot_lang, (2) Languages CRUD didn't flush rewrite rules, (3) use_verbose_page_rules caused get_page_by_path() to reject translated slugs in /%postname%/ permalink mode — fixed via do_parse_request filter. Also added flush_rewrite_rules() to set_translated_slug(). -->
-<!-- last-verified: 2026-08-16, reason: Fixed custom HTML editor save bugs — (1) WP 7.0 savePost ignores lockPostSaving so Ctrl+S/Preview from a non-default Gutenberg tab wrote translated content into post_content, corrupting the default language; added editor.preSavePost backstop filter in gutenberg-language-switcher.js that swaps the edited post back to cached default content. (2) core/html block strings were extracted tag-stripped ("Hello world") so str_replace never matched markup with nested tags and translations never applied; switched to per-text-segment extraction (String_Extractor::extract_html_segments, mirrored in Editor::extract_block_texts) + word-boundary replacement (String_Store::apply_replacements). WPOT_VERSION bumped to 0.1.1. Verified end-to-end on dev site (frontend /it/ + /en/ render correct, post_content intact after bulk save). -->
+<!-- last-verified: 2026-08-16, reason: Architecture pivot to full per-language content versions — new wp_wpot_content table + Content_Store module (the_posts swap + single_post_title filter), removed ALL content string extraction (String_Extractor now terms/menus/SEO/media only), removed render-time content string replacement and the frontend visual editor (editor.js, Translate Page admin bar button), reworked Gutenberg tab REST endpoints to store full A/B versions (JS unchanged, preSavePost backstop kept), Polylang migration imports into wp_wpot_content, TranslatePress imports gettext only, migration discards pre-1.1.0 content strings (term:% preserved), WPOT_DB_VERSION 1.1.0 / WPOT_VERSION 0.2.0. Verified end-to-end on dev site (A/B save, EN/IT rendering, REST guard, gettext/menu/SEO string pipelines). -->

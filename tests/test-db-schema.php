@@ -17,6 +17,7 @@ class Test_DB_Schema extends WP_UnitTestCase
             'wpot_translations',
             'wpot_slugs',
             'wpot_media',
+            'wpot_content',
         );
 
         foreach ($tables as $table) {
@@ -74,5 +75,17 @@ class Test_DB_Schema extends WP_UnitTestCase
 
         $this->assertContains('uniq_string_lang', $index_names);
         $this->assertContains('idx_language_status', $index_names);
+    }
+
+    public function test_content_table_has_unique_index()
+    {
+        global $wpdb;
+        $table = $wpdb->prefix . 'wpot_content';
+
+        $indexes = $wpdb->get_results("SHOW INDEX FROM {$table}");
+        $index_names = wp_list_pluck($indexes, 'Key_name');
+
+        $this->assertContains('uniq_object_lang', $index_names);
+        $this->assertContains('idx_language', $index_names);
     }
 }

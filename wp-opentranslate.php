@@ -10,8 +10,8 @@
  * @wordpress-plugin
  * Plugin Name:       WP OpenTranslate
  * Plugin URI:        https://github.com/opentranslate/wp-opentranslate
- * Description:       Unlimited multilingual translations for WordPress — visual editor, string-based architecture, no content duplication, complete SEO support. 100% free forever.
- * Version:           0.1.0
+ * Description:       Unlimited multilingual translations for WordPress — full per-language content versions, no content duplication, complete SEO support. 100% free forever.
+ * Version:           0.2.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            OpenTranslate Contributors
@@ -51,12 +51,12 @@ if ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) && 'https' === $_SERVER['HTTP_X
 /**
  * Current plugin version.
  */
-define( 'WPOT_VERSION', '0.1.1' );
+define( 'WPOT_VERSION', '0.2.0' );
 
 /**
  * Database schema version — bump when tables change.
  */
-define( 'WPOT_DB_VERSION', '1.0.0' );
+define( 'WPOT_DB_VERSION', '1.1.0' );
 
 /**
  * Absolute path to the plugin directory.
@@ -177,11 +177,6 @@ function wpot_activate() {
 	require_once WPOT_PATH . 'includes/class-wpot-db.php';
 	\WPOpenTranslate\DB::create_tables();
 	set_transient( 'wpot_activation_notice', true, 30 );
-
-	// Flag a one-time backfill so content that already existed becomes
-	// translatable without a manual re-save. Handled on the next admin
-	// request by String_Extractor::maybe_backfill_existing_content().
-	update_option( 'wpot_backfill_pending', 1 );
 
 	flush_rewrite_rules();
 }

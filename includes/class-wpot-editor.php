@@ -21,13 +21,6 @@ class Editor
     private $languages;
 
     /**
-     * String store instance.
-     *
-     * @var String_Store
-     */
-    private $store;
-
-    /**
      * Rewrite instance.
      *
      * @var Rewrite
@@ -35,13 +28,20 @@ class Editor
     private $rewrite;
 
     /**
+     * Content store instance.
+     *
+     * @var Content_Store
+     */
+    private $content_store;
+
+    /**
      * Constructor.
      */
     public function __construct()
     {
         $this->languages = Core::instance()->get_module('languages');
-        $this->store = Core::instance()->get_module('string_store');
         $this->rewrite = Core::instance()->get_module('rewrite');
+        $this->content_store = Core::instance()->get_module('content_store');
 
         // Gutenberg: plugin script + REST endpoints.
         add_action('enqueue_block_editor_assets', array($this, 'enqueue_gutenberg_assets'));
@@ -199,36 +199,10 @@ class Editor
             );
         }
 
-        // Non-default language — fetch translations.
-        $translated_title = '';
-        $translated_content = '';
-        $translated_excerpt = '';
+        // Non-default language — fetch the stored full content version.
+        $version = $this->content_store ? $this->content_store->get_version($post_id, $language_id) : null;
+
         $translated_slug = '';
-
-        if ($this->store) {
-            // Pass explicit language_id so translations are loaded for the
-            // requested language, not the currently detected one (which may
-            // be the default language in admin / REST contexts).
-            $translated_title = $this->store->get_translation(
-                $post->post_title,
-                'post:' . $post_id . ':title',
-                $language_id
-            );
-            $translated_excerpt = $this->store->get_translation(
-                $post->post_excerpt,
-                'post:' . $post_id . ':excerpt',
-                $language_id
-            );
-
-            // Apply per-string translations to the original post content.
-            if (!empty($post->post_content)) {
-                $translated_content = $this->store->apply_translations(
-                    $post->post_content,
-                    $language_id
-                );
-            }
-        }
-
         if ($this->rewrite) {
             $translated_slug = $this->rewrite->get_translated_slug($post_id, $post->post_type, $language_id);
         }
@@ -237,11 +211,11 @@ class Editor
                 array(
                         'language_id' => $language_id,
                         'is_default' => false,
-                        'title' => $translated_title ?: '',
-                        'content' => $translated_content ?: '',
-                        'excerpt' => $translated_excerpt ?: '',
+                        'title' => $version && null !== $version->title ? $version->title : '',
+                        'content' => $version && null !== $version->content ? $version->content : '',
+                        'excerpt' => $version && null !== $version->excerpt ? $version->excerpt : '',
                         'slug' => $translated_slug ?: '',
-                    // Fallback fields for when no translation exists yet.
+                    // Fallback fields for when no version exists yet.
                         'default_title' => $post->post_title,
                         'default_content' => $post->post_content,
                         'default_excerpt' => $post->post_excerpt,
@@ -269,7 +243,7 @@ class Editor
             return new \WP_REST_Response(array('error' => 'Post not found'), 404);
         }
 
-        if (!$this->languages || !$this->store) {
+        if (!$this->languages || !$this->content_store) {
             return new \WP_REST_Response(array('error' => 'Core modules unavailable'), 500);
         }
 
@@ -293,39 +267,22 @@ class Editor
             'translations' => array(),
         );
 
-        // Preload all strings for this post once — shared across languages.
-        $this->store->preload_for_object($post_id);
-
-        // Fetch translations for every non-default language.
+        // Fetch the stored full version for every non-default language.
+        // Stored values are returned verbatim — the JS falls back to the
+        // default_* fields per language when no version exists yet.
         foreach ($all_languages as $lang) {
             if ((int)$lang->id === (int)$default->id) {
                 continue;
             }
 
-            $translated_title = $this->store->get_translation(
-                $post->post_title,
-                'post:' . $post_id . ':title',
-                $lang->id
-            );
-            $translated_excerpt = $this->store->get_translation(
-                $post->post_excerpt,
-                'post:' . $post_id . ':excerpt',
-                $lang->id
-            );
-            $translated_content = '';
-            if (!empty($post->post_content)) {
-                $translated_content = $this->store->apply_translations(
-                    $post->post_content,
-                    $lang->id
-                );
-            }
+            $version = $this->content_store ? $this->content_store->get_version($post_id, $lang->id) : null;
 
             $result['translations'][] = array(
                 'language_id' => (int)$lang->id,
-                'title' => $translated_title ?: '',
-                'content' => $translated_content ?: '',
-                'excerpt' => $translated_excerpt ?: '',
-                // Default fallback for untranslated fields.
+                'title' => $version && null !== $version->title ? $version->title : '',
+                'content' => $version && null !== $version->content ? $version->content : '',
+                'excerpt' => $version && null !== $version->excerpt ? $version->excerpt : '',
+                // Default fallback for untranslated languages.
                 'default_title' => $post->post_title,
                 'default_content' => $post->post_content,
                 'default_excerpt' => $post->post_excerpt,
@@ -355,7 +312,7 @@ class Editor
             return new \WP_REST_Response(array('error' => 'Permission denied'), 403);
         }
 
-        if (!$this->store || !$this->languages) {
+        if (!$this->content_store || !$this->languages) {
             return new \WP_REST_Response(array('error' => 'Core modules unavailable'), 500);
         }
 
@@ -371,30 +328,29 @@ class Editor
 
         $saved = array();
 
-        // Save title.
+        // Save the full version — the user authors the entire content of
+        // this language; it is stored verbatim, no extraction involved.
+        // Missing params keep the previously stored value.
+        $existing = $this->content_store ? $this->content_store->get_version($post_id, $language_id) : null;
+
         $title = $request->get_param('title');
-        if (null !== $title && !empty($post->post_title)) {
-            $string = $this->store->find_or_create_string($post->post_title, 'post:' . $post_id . ':title', 'content', $post_id);
-            if ($string) {
-                $this->store->translate($string->id, $language_id, sanitize_text_field($title), 'translated');
-                $saved[] = 'title';
-            }
-        }
-
-        // Save content — extract individual strings from the translated blocks
-        // so the frontend translate_block filter can match and replace them.
         $content = $request->get_param('content');
-        if (null !== $content && !empty($post->post_content)) {
-            $this->save_content_translations($post_id, $post->post_content, $content, $language_id);
-            $saved[] = 'content';
-        }
-
-        // Save excerpt.
         $excerpt = $request->get_param('excerpt');
-        if (null !== $excerpt && !empty($post->post_excerpt)) {
-            $string = $this->store->find_or_create_string($post->post_excerpt, 'post:' . $post_id . ':excerpt', 'content', $post_id);
-            if ($string) {
-                $this->store->translate($string->id, $language_id, sanitize_textarea_field($excerpt), 'translated');
+
+        if (null !== $title || null !== $content || null !== $excerpt) {
+            $new_title = null !== $title ? sanitize_text_field($title) : ($existing ? (string)$existing->title : '');
+            $new_content = null !== $content ? (string)$content : ($existing ? (string)$existing->content : '');
+            $new_excerpt = null !== $excerpt ? sanitize_textarea_field($excerpt) : ($existing ? (string)$existing->excerpt : '');
+
+            if ($this->content_store && $this->content_store->save_version(
+                $post_id,
+                $language_id,
+                $new_title,
+                $new_content,
+                $new_excerpt
+            )) {
+                $saved[] = 'title';
+                $saved[] = 'content';
                 $saved[] = 'excerpt';
             }
         }
@@ -439,7 +395,7 @@ class Editor
             return new \WP_REST_Response(array('error' => 'Permission denied'), 403);
         }
 
-        if (!$this->store || !$this->languages) {
+        if (!$this->content_store || !$this->languages) {
             return new \WP_REST_Response(array('error' => 'Core modules unavailable'), 500);
         }
 
@@ -453,9 +409,6 @@ class Editor
             return new \WP_REST_Response(array('success' => true, 'saved' => 0), 200);
         }
 
-        // Preload all strings for this post once — shared across all languages.
-        $this->store->preload_for_object($post_id);
-
         $total_saved = 0;
 
         foreach ($translations as $t) {
@@ -464,46 +417,21 @@ class Editor
                 continue; // Skip default language and invalid IDs.
             }
 
-            // Save title.
-            $title = $t['title'] ?? null;
-            if (null !== $title && !empty($post->post_title)) {
-                $string = $this->store->find_or_create_string(
-                    $post->post_title,
-                    'post:' . $post_id . ':title',
-                    'content',
-                    $post_id
-                );
-                if ($string) {
-                    $this->store->translate($string->id, $language_id, sanitize_text_field($title), 'translated');
-                    $total_saved++;
-                }
-            }
+            // Store the full version verbatim — no extraction, no pairing.
+            $existing = $this->content_store ? $this->content_store->get_version($post_id, $language_id) : null;
 
-            // Save content via per-string extraction and pairing.
-            $content = $t['content'] ?? null;
-            if (null !== $content && !empty($post->post_content)) {
-                $count = $this->save_content_translations(
-                    $post_id,
-                    $post->post_content,
-                    $content,
-                    $language_id
-                );
-                $total_saved += $count;
-            }
+            $title = isset($t['title']) ? sanitize_text_field($t['title']) : ($existing ? (string)$existing->title : '');
+            $content = isset($t['content']) ? (string)$t['content'] : ($existing ? (string)$existing->content : '');
+            $excerpt = isset($t['excerpt']) ? sanitize_textarea_field($t['excerpt']) : ($existing ? (string)$existing->excerpt : '');
 
-            // Save excerpt.
-            $excerpt = $t['excerpt'] ?? null;
-            if (null !== $excerpt && !empty($post->post_excerpt)) {
-                $string = $this->store->find_or_create_string(
-                    $post->post_excerpt,
-                    'post:' . $post_id . ':excerpt',
-                    'content',
-                    $post_id
-                );
-                if ($string) {
-                    $this->store->translate($string->id, $language_id, sanitize_textarea_field($excerpt), 'translated');
-                    $total_saved++;
-                }
+            if ($this->content_store && $this->content_store->save_version(
+                $post_id,
+                $language_id,
+                $title,
+                $content,
+                $excerpt
+            )) {
+                $total_saved++;
             }
         }
 
@@ -514,192 +442,6 @@ class Editor
             ),
             200
         );
-    }
-
-    /**
-     * Save individual string translations extracted from translated content.
-     *
-     * Parses both original and translated content into blocks, extracts text
-     * nodes from each, then pairs them by POSITION with context validation.
-     * When block structures are identical (the normal case — the user is
-     * translating existing blocks in-place), positional pairing is correct.
-     * Context validation at each position guards against block-structure
-     * drift (e.g. a block was added or removed in the translated version).
-     *
-     * IMPORTANT: Context strings are NOT globally unique — two blocks of the
-     * same type generate the same context suffix (e.g. two core/paragraph
-     * blocks both produce "…:text:0").  A context→text map silently
-     * collapses same-type blocks.  Positional pairing avoids this because
-     * blocks at different positions are naturally distinct even when their
-     * context strings collide.
-     *
-     * @param int    $post_id            Post ID.
-     * @param string $original_content   Original (default language) post_content.
-     * @param string $translated_content Translated post_content.
-     * @param int    $language_id        Target language ID.
-     */
-    private function save_content_translations($post_id, $original_content, $translated_content, $language_id)
-    {
-        // Preload all existing strings for this post into memory before the
-        // extraction and matching loops.  Turns 1300+ individual queries into 1.
-        if ($this->store) {
-            $this->store->preload_for_object($post_id);
-        }
-
-        // Ensure original strings are registered.
-        $extractor = Core::instance()->get_module('string_extractor');
-        if ($extractor) {
-            $extractor->extract_from_content($original_content, $post_id);
-        }
-
-        // Parse both contents into blocks.
-        $original_blocks = parse_blocks($original_content);
-        $translated_blocks = parse_blocks($translated_content);
-
-        // Extract text nodes from both, preserving position order.
-        $original_texts = $this->extract_block_texts($original_blocks, $post_id);
-        $translated_texts = $this->extract_block_texts($translated_blocks, $post_id);
-
-        // Pair by position and save translations.
-        // Context validation at each position prevents mispairing when the
-        // translated block structure differs from the original.
-        $saved = 0;
-        $count = min(count($original_texts), count($translated_texts));
-        for ($i = 0; $i < $count; $i++) {
-            $orig = $original_texts[$i];
-            $trans = $translated_texts[$i];
-
-            if (empty($orig['text']) || empty($trans['text'])) {
-                continue;
-            }
-
-            // Guard: if the contexts differ at this position, the block
-            // structures don't match — skip instead of mispairing.
-            if ($orig['context'] !== $trans['context']) {
-                continue;
-            }
-
-            if ($orig['text'] === $trans['text']) {
-                continue; // Not actually translated.
-            }
-
-            // Guard against URLs / code / very long values being stored.
-            if ($this->is_url_or_code($orig['text'])) {
-                continue;
-            }
-
-            $string = $this->store->find_or_create_string(
-                $orig['text'],
-                $orig['context'],
-                'content',
-                $post_id
-            );
-            if ($string) {
-                $this->store->translate($string->id, $language_id, $trans['text'], 'translated');
-                $saved++;
-            }
-        }
-
-        return $saved;
-    }
-
-    /**
-     * Recursively extract text nodes from blocks with their context strings.
-     *
-     * @param array  $blocks  Parsed blocks.
-     * @param int    $post_id Post ID.
-     * @return array Array of ['text' => string, 'context' => string].
-     */
-    private function extract_block_texts($blocks, $post_id)
-    {
-        $texts = array();
-
-        foreach ($blocks as $block) {
-            $block_name = $block['blockName'] ?? 'core/freeform';
-
-            // Extract from block attributes that contain text.
-            $attrs = $block['attrs'] ?? array();
-            foreach ($attrs as $key => $value) {
-                if (is_string($value) && !empty(trim($value)) && !$this->is_url_or_code($value)) {
-                    $texts[] = array(
-                        'text' => $value,
-                        'context' => 'post:' . $post_id . ':block:' . $block_name . ':' . $key,
-                    );
-                }
-            }
-
-            // Extract text nodes from innerHTML.  Custom HTML blocks use
-            // per-segment extraction to mirror String_Extractor — see
-            // extract_html_segments() there for the rationale.
-            $inner_html = $block['innerHTML'] ?? '';
-            if (!empty($inner_html)) {
-                if ('core/html' === $block_name) {
-                    $extractor = Core::instance()->get_module('string_extractor');
-                    $extracted = $extractor ? $extractor->extract_html_segments($inner_html) : array();
-                } else {
-                    $extracted = $this->extract_text_nodes($inner_html);
-                }
-                foreach ($extracted as $i => $text) {
-                    $texts[] = array(
-                        'text' => $text,
-                        'context' => 'post:' . $post_id . ':block:' . $block_name . ':text:' . $i,
-                    );
-                }
-            }
-
-            // Recurse into inner blocks.
-            if (!empty($block['innerBlocks'])) {
-                $inner_texts = $this->extract_block_texts($block['innerBlocks'], $post_id);
-                $texts = array_merge($texts, $inner_texts);
-            }
-        }
-
-        return $texts;
-    }
-
-    /**
-     * Extract visible text nodes from HTML.
-     *
-     * @param string $html HTML string.
-     * @return array Array of text strings.
-     */
-    private function extract_text_nodes($html)
-    {
-        // Strip script and style tags along with their contents.
-        $html = preg_replace('/<script\b[^>]*>(.*?)<\/script>/is', '', $html);
-        $html = preg_replace('/<style\b[^>]*>(.*?)<\/style>/is', '', $html);
-
-        // Strip remaining HTML tags.
-        $text = wp_strip_all_tags($html);
-
-        // Split on whitespace runs and filter.
-        $lines = preg_split('/[\r\n]+/', $text);
-        $results = array();
-        foreach ($lines as $line) {
-            $line = trim($line);
-            if (!empty($line) && strlen($line) > 1) {
-                $results[] = $line;
-            }
-        }
-
-        return $results;
-    }
-
-    /**
-     * Check if a string looks like a URL or code (skip these).
-     *
-     * @param string $value String to check.
-     * @return bool
-     */
-    private function is_url_or_code($value)
-    {
-        if (preg_match('/^(https?:\/\/|#|\.\/|\.\.\/|\{|\}|function\s*\(|<[a-z]+)/i', trim($value))) {
-            return true;
-        }
-        if (strlen($value) > 500) {
-            return true;
-        }
-        return false;
     }
 
     /**
@@ -736,10 +478,8 @@ class Editor
         );
 
         // Snapshot the current post content so the JS has synchronous access to
-        // the default-language content.  Without this, the wp.apiFetch middleware
-        // can miss the content swap during save when the async ensureDefaultContent()
-        // REST call hasn't completed yet — causing non-default content to overwrite
-        // post_content.  See ensureDefaultContent() in gutenberg-language-switcher.js.
+        // the default-language content — the editor.preSavePost backstop needs it
+        // to restore post_content when saving from a non-default tab.
         $post = get_post();
 
         wp_localize_script(
@@ -845,15 +585,18 @@ class Editor
         foreach ($non_default as $lang) {
             $panel_style = $first ? '' : ' style="display:none;"';
 
-            // Get existing translations.
+            // Get the stored full content version for this language.
             $translated_title = '';
             $translated_content = '';
             $translated_excerpt = '';
 
-            if ($this->store) {
-                $translated_title = $this->store->get_translation($post->post_title, 'post:' . $post->ID . ':title', $lang->id);
-                $translated_excerpt = $this->store->get_translation($post->post_excerpt, 'post:' . $post->ID . ':excerpt', $lang->id);
-                $translated_content = $this->store->apply_translations($post->post_content, $lang->id);
+            if ($this->content_store) {
+                $version = $this->content_store->get_version($post->ID, $lang->id);
+                if ($version) {
+                    $translated_title = (string)$version->title;
+                    $translated_content = (string)$version->content;
+                    $translated_excerpt = (string)$version->excerpt;
+                }
             }
 
             echo '<div class="wpot-lang-panel" data-lang-id="' . esc_attr($lang->id) . '"' . $panel_style . '>';
@@ -941,42 +684,29 @@ class Editor
                 return;
             }
 
-            if (!$this->store) {
+            if (!$this->content_store) {
                 return;
             }
 
             foreach ($_POST['wpot_translations'] as $lang_id => $fields) {
                 $lang_id = (int)$lang_id;
 
-                // Save title.
-                if (!empty($fields['title']) && !empty($post->post_title)) {
-                    $string = $this->store->find_or_create_string($post->post_title, 'post:' . $post_id . ':title', 'content', $post_id);
-                    if ($string) {
-                        $this->store->translate($string->id, $lang_id, sanitize_text_field(wp_unslash($fields['title'])), 'translated');
-                    }
-                }
+                // Merge with the stored version so empty fields keep their
+                // previous value instead of blanking it.
+                $existing = $this->content_store->get_version($post_id, $lang_id);
 
-                // Save content.
-                if (!empty($fields['content']) && !empty($post->post_content)) {
-                    $string = $this->store->find_or_create_string($post->post_content, 'post:' . $post_id . ':content', 'content', $post_id);
-                    if ($string) {
-                        $this->store->translate($string->id, $lang_id, wp_kses_post(wp_unslash($fields['content'])), 'translated');
-                    }
-                }
+                $title = !empty($fields['title'])
+                    ? sanitize_text_field(wp_unslash($fields['title']))
+                    : ($existing ? (string)$existing->title : '');
+                $content = !empty($fields['content'])
+                    ? wp_kses_post(wp_unslash($fields['content']))
+                    : ($existing ? (string)$existing->content : '');
+                $excerpt = !empty($fields['excerpt'])
+                    ? sanitize_textarea_field(wp_unslash($fields['excerpt']))
+                    : ($existing ? (string)$existing->excerpt : '');
 
-                // Save excerpt.
-                if (!empty($fields['excerpt']) && !empty($post->post_excerpt)) {
-                    $string = $this->store->find_or_create_string($post->post_excerpt, 'post:' . $post_id . ':excerpt', 'content', $post_id);
-                    if ($string) {
-                        $this->store->translate($string->id, $lang_id, sanitize_textarea_field(wp_unslash($fields['excerpt'])), 'translated');
-                    }
-                }
+                $this->content_store->save_version($post_id, $lang_id, $title, $content, $excerpt);
             }
         }
-
-        // NOTE: String re-extraction is handled by String_Extractor::extract_from_post()
-        // which is hooked to save_post at priority 20 (same as this method but
-        // registered earlier).  We deliberately do NOT call extract_from_post()
-        // here — that would be a duplicate extraction doubling the DB queries.
     }
 }

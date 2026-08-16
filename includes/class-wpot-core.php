@@ -56,6 +56,7 @@ class Core
         $this->load_module('cache', Cache::class);
         $this->load_module('string_store', String_Store::class);
         $this->load_module('string_extractor', String_Extractor::class);
+        $this->load_module('content_store', Content_Store::class);
         $this->load_module('gettext', Gettext::class);
         $this->load_module('seo', SEO::class);
 
