@@ -42,6 +42,10 @@ class Cache
             return $value;
         }
 
+        // Cache the default in the object cache so subsequent calls
+        // within the same request don't hit get_transient() again.
+        wp_cache_set($key, $default, $this->group);
+
         return $default;
     }
 

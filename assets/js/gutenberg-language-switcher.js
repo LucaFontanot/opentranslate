@@ -59,6 +59,28 @@
 		excerpt: serverData.defaultExcerpt || ''
 	};
 
+	// ---- Save backstop: never let non-default content reach post_content ----
+	//
+	// The save lock above only disables the Update/Publish BUTTON.  WordPress
+	// 7.0+ does not check lockPostSaving inside the savePost action, so Ctrl+S,
+	// Preview and other programmatic saves still fire while a non-default tab
+	// is active — and would write the translated content into post_content,
+	// corrupting the default language.  This filter swaps the edited post back
+	// to the cached default-language state right before the REST save; the
+	// non-default edits are already captured in contentCache and get bulk-saved
+	// as translations on the save falling edge below.
+	wp.hooks.addFilter('editor.preSavePost', 'wpot/restore-default-content', function (post, options) {
+		if (Number(currentLangId) !== Number(defaultLangId)) {
+			var def = contentCache[defaultLangId];
+			if (def) {
+				post.content = def.content;
+				post.title = def.title;
+				post.excerpt = def.excerpt;
+			}
+		}
+		return post;
+	});
+
 	function cacheCurrentState() {
 		try {
 			contentCache[currentLangId] = {

@@ -628,10 +628,17 @@ class Editor
                 }
             }
 
-            // Extract text nodes from innerHTML.
+            // Extract text nodes from innerHTML.  Custom HTML blocks use
+            // per-segment extraction to mirror String_Extractor — see
+            // extract_html_segments() there for the rationale.
             $inner_html = $block['innerHTML'] ?? '';
             if (!empty($inner_html)) {
-                $extracted = $this->extract_text_nodes($inner_html);
+                if ('core/html' === $block_name) {
+                    $extractor = Core::instance()->get_module('string_extractor');
+                    $extracted = $extractor ? $extractor->extract_html_segments($inner_html) : array();
+                } else {
+                    $extracted = $this->extract_text_nodes($inner_html);
+                }
                 foreach ($extracted as $i => $text) {
                     $texts[] = array(
                         'text' => $text,

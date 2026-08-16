@@ -581,18 +581,62 @@ class String_Store
             if ($detail && !empty($detail->original_text)) {
                 // Only replace if the string actually appears in the HTML.
                 if (false !== strpos($html, $detail->original_text)) {
-                    $replacements[$detail->original_text] = $translated_text;
+                    $replacements[$detail->original_text] = array(
+                        'translated' => $translated_text,
+                        'segment' => $this->is_html_segment_string($detail->context),
+                    );
                 }
             }
         }
 
+        return $this->apply_replacements($html, $replacements);
+    }
+
+    /**
+     * Whether a string context refers to a per-segment custom HTML string.
+     *
+     * @param string $context String context.
+     * @return bool
+     */
+    private function is_html_segment_string($context)
+    {
+        return false !== strpos((string)$context, ':block:core/html:text:');
+    }
+
+    /**
+     * Apply a replacement map to HTML.
+     *
+     * Custom HTML segment strings are short text runs (e.g. "and", "it")
+     * that must only match at word boundaries — a plain str_replace would
+     * corrupt "hand" when translating "and".  Everything else keeps the
+     * original str_replace semantics so existing translations are unaffected.
+     *
+     * @param string $html         HTML content.
+     * @param array  $replacements Map of original => {translated, segment}.
+     * @return string
+     */
+    private function apply_replacements($html, $replacements)
+    {
         // Sort by length descending to avoid partial replacements.
         uksort($replacements, function ($a, $b) {
             return strlen($b) - strlen($a);
         });
 
-        foreach ($replacements as $original => $translated) {
-            $html = str_replace($original, $translated, $html);
+        foreach ($replacements as $original => $entry) {
+            if ($entry['segment']) {
+                // Match only when flanked by non-word characters (or nothing).
+                $pattern = '/(?<![\p{L}\p{N}_])' . preg_quote($original, '/') . '(?![\p{L}\p{N}_])/u';
+                $translated = $entry['translated'];
+                $html = preg_replace_callback(
+                    $pattern,
+                    function () use ($translated) {
+                        return $translated;
+                    },
+                    $html
+                );
+            } else {
+                $html = str_replace($original, $entry['translated'], $html);
+            }
         }
 
         return $html;
@@ -714,21 +758,15 @@ class String_Store
             if ($detail && !empty($translated)) {
                 // Only replace if the string actually appears in the HTML.
                 if (false !== strpos($html, $detail->original_text)) {
-                    $replacements[$detail->original_text] = $translated;
+                    $replacements[$detail->original_text] = array(
+                        'translated' => $translated,
+                        'segment' => $this->is_html_segment_string($detail->context),
+                    );
                 }
             }
         }
 
-        // Sort by length descending to avoid partial replacements.
-        uksort($replacements, function ($a, $b) {
-            return strlen($b) - strlen($a);
-        });
-
-        foreach ($replacements as $original => $translated) {
-            $html = str_replace($original, $translated, $html);
-        }
-
-        return $html;
+        return $this->apply_replacements($html, $replacements);
     }
 
     /**

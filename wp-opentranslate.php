@@ -51,7 +51,7 @@ if ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) && 'https' === $_SERVER['HTTP_X
 /**
  * Current plugin version.
  */
-define( 'WPOT_VERSION', '0.1.0' );
+define( 'WPOT_VERSION', '0.1.1' );
 
 /**
  * Database schema version — bump when tables change.

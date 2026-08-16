@@ -225,8 +225,17 @@ class String_Extractor
             // Extract from innerHTML (text content of the block).
             $inner_html = $block['innerHTML'] ?? '';
             if (!empty($inner_html)) {
-                // Extract text nodes from the HTML.
-                $texts = $this->extract_text_nodes($inner_html);
+                // Custom HTML blocks: extract each contiguous text run between
+                // tags as its own string.  A merged tag-stripped string (e.g.
+                // "Hello world" from <p>Hello <strong>world</strong></p>) never
+                // appears literally in the rendered HTML, so str_replace-based
+                // translation injection can never match it.  Per-segment
+                // strings ("Hello", "world") appear verbatim in the markup.
+                if ('core/html' === $block_name) {
+                    $texts = $this->extract_html_segments($inner_html);
+                } else {
+                    $texts = $this->extract_text_nodes($inner_html);
+                }
                 foreach ($texts as $i => $text) {
                     $this->store->find_or_create_string(
                         $text,
@@ -285,6 +294,39 @@ class String_Extractor
             $line = trim($line);
             if (!empty($line) && strlen($line) > 1) {
                 $results[] = $line;
+            }
+        }
+
+        return $results;
+    }
+
+    /**
+     * Extract contiguous text segments from HTML — one string per text run
+     * between tags, with entities preserved.
+     *
+     * Unlike extract_text_nodes() (which strips all tags and merges runs),
+     * each returned segment appears VERBATIM in the source HTML, so
+     * str_replace-based translation injection can match it.  Used for
+     * custom HTML (core/html) blocks where tags live inside the block's
+     * innerHTML.
+     *
+     * @param string $html HTML string.
+     * @return array Array of text segments.
+     */
+    public function extract_html_segments($html)
+    {
+        // Strip script and style tags along with their contents.
+        $html = preg_replace('/<script\b[^>]*>(.*?)<\/script>/is', '', $html);
+        $html = preg_replace('/<style\b[^>]*>(.*?)<\/style>/is', '', $html);
+
+        // Split into text runs between tags.  Entities are NOT decoded —
+        // they must match the raw markup at render time.
+        $segments = preg_split('/<[^>]*>/', $html);
+        $results = array();
+        foreach ($segments as $segment) {
+            $segment = trim(preg_replace('/\s+/', ' ', $segment));
+            if (!empty($segment) && strlen($segment) > 1) {
+                $results[] = $segment;
             }
         }
 

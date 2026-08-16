@@ -271,6 +271,24 @@ User clicks "Translate Page" admin bar button:
   → save → POST /wp-json/wpot/v1/translations → String_Store::translate()
 ```
 
+### 6.5 Gutenberg tab switcher save protection
+```
+Non-default tab → lockPostSaving('wpot-non-default-lang') disables the save BUTTON only.
+WP 7.0+ savePost action does NOT check the lock — Ctrl+S / Preview can still save.
+Backstop: wp.hooks.addFilter('editor.preSavePost') in gutenberg-language-switcher.js
+swaps post.content/title/excerpt back to contentCache[defaultLangId] before the
+REST save. Non-default edits are cached per tab and bulk-saved as translations
+on the save falling edge via POST /wpot/v1/post-content/{id}/bulk.
+
+Custom HTML (core/html) blocks: strings are extracted PER TEXT SEGMENT between
+tags ("Hello", "world" — not merged "Hello world"), because merged strings
+never appear literally in markup with nested tags and str_replace could not
+match them. Segments are replaced with word-boundary regex
+(apply_replacements()) so short strings ("and", "it") don't corrupt other
+words. Both String_Extractor and Editor::extract_block_texts() must use the
+same segmentation or positional pairing breaks.
+```
+
 ---
 
 ## 7. Coding conventions
@@ -328,6 +346,10 @@ docker compose up -d                # Start WP + MariaDB
 # Plugin is mounted at wp-content/plugins/wp-opentranslate/
 # Access WP at http://localhost
 # Plugin admin at /wp-admin/admin.php?page=wpot-languages
+# Login: user "rfqsmart", password "admin" (resetted 2026-08-16)
+# DB access: docker exec wp-opentranslate-db-1 sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" wordpress'
+# WP-CLI (installed 2026-08-16, no wp-cli in image by default):
+#   docker exec wp-opentranslate-wordpress-1 wp <cmd> --allow-root [--user=1]
 ```
 
 PHP syntax check:
@@ -338,3 +360,4 @@ docker compose exec -T wordpress sh -c 'for f in $(find /var/www/html/wp-content
 <!-- last-verified: 2026-06-22, reason: Fixed 4 editor bugs — translated slug URL resolution, editor mode language support + translation display, metabox slug placeholder reactivity, Gutenberg switcher fallback-to-default + slug handling. -->
 <!-- last-verified: 2026-07-18, reason: Fixed 3 frontend bugs + 2 nginx production bugs — homepage handler, backfill, rewrite rule auto-flush, HTTPS scheme correction for reverse-proxy, switcher.js robustness, get_language_url() cross-language switcher marker on all non-current links. -->
 <!-- last-verified: 2026-07-20, reason: Fixed 3 rewrite/slug bugs — (1) maybe_flush_stale_rules checked $key instead of $value for wpot_lang, (2) Languages CRUD didn't flush rewrite rules, (3) use_verbose_page_rules caused get_page_by_path() to reject translated slugs in /%postname%/ permalink mode — fixed via do_parse_request filter. Also added flush_rewrite_rules() to set_translated_slug(). -->
+<!-- last-verified: 2026-08-16, reason: Fixed custom HTML editor save bugs — (1) WP 7.0 savePost ignores lockPostSaving so Ctrl+S/Preview from a non-default Gutenberg tab wrote translated content into post_content, corrupting the default language; added editor.preSavePost backstop filter in gutenberg-language-switcher.js that swaps the edited post back to cached default content. (2) core/html block strings were extracted tag-stripped ("Hello world") so str_replace never matched markup with nested tags and translations never applied; switched to per-text-segment extraction (String_Extractor::extract_html_segments, mirrored in Editor::extract_block_texts) + word-boundary replacement (String_Store::apply_replacements). WPOT_VERSION bumped to 0.1.1. Verified end-to-end on dev site (frontend /it/ + /en/ render correct, post_content intact after bulk save). -->
