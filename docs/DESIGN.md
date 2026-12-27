@@ -1,4 +1,4 @@
-# OpenTranslate 1.0 design
+# OpenTranslate 2.0 design
 
 ## Goal
 

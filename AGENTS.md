@@ -138,4 +138,4 @@ docker compose -f docker-compose.test.yml exec -T cli cat /tmp/opentranslate.pot
 
 `docker-compose.yml` is a different thing: the owner's own site, with real data in `wp/` and in a Docker volume. It serves port 80 and mounts this repository as `wp-content/plugins/wp-opentranslate`. Never run tests there, and do not edit the file, reset the site or delete its data unless asked. The main file of the plugin changed its name, so the plugin must be activated again on that site.
 
-<!-- last-verified: 2026-12-27, reason: release workflow -->
+<!-- last-verified: 2026-12-27, reason: version 2.0.0 -->
