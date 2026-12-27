@@ -98,9 +98,12 @@ jobs:
       - name: Install ${{ matrix.plugin }}
         if: matrix.plugin != ''
         run: docker compose -f docker-compose.test.yml exec -T cli wp plugin install ${{ matrix.plugin }} --activate
-      - name: Italian texts of WooCommerce
+      # The settings screen installs the language of WordPress too. Without it, emails stay in English.
+      - name: Italian texts of WordPress and WooCommerce
         if: matrix.plugin == 'woocommerce'
-        run: docker compose -f docker-compose.test.yml exec -T cli wp language plugin install woocommerce it_IT
+        run: |
+          docker compose -f docker-compose.test.yml exec -T cli wp language core install it_IT
+          docker compose -f docker-compose.test.yml exec -T cli wp language plugin install woocommerce it_IT
       - name: Run tests
         run: >
           docker compose -f docker-compose.test.yml exec -T cli

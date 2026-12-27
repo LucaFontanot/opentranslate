@@ -87,6 +87,10 @@ if ( ! get_option( 'ot_test_ready' ) ) {
 	update_option( 'ot_test_ready', 1 );
 }
 
+// WooCommerce and Elementor send the first visit to the dashboard after activation to their setup.
+delete_transient( '_wc_activation_redirect' );
+delete_option( 'elementor_onboarding_pending' );
+
 $log    = WP_CONTENT_DIR . '/debug.log';
 $before = file_exists( $log ) ? filesize( $log ) : 0;
 $cases  = $args ? $args : array_map( static function ( $f ) { return basename( $f, '.php' ); }, glob( __DIR__ . '/cases/*.php' ) );
