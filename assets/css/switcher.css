@@ -1,61 +1,132 @@
-/**
- * WP OpenTranslate — Language Switcher Styles
- */
-
-.wpot-language-switcher {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
+.opentranslate-switcher ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25em 1em;
 	list-style: none;
 	margin: 0;
 	padding: 0;
 }
 
-.wpot-language-switcher li {
-	display: inline-block;
+.opentranslate-switcher li {
 	margin: 0;
-	padding: 0;
 }
 
-.wpot-language-switcher a {
-	display: inline-flex;
+.opentranslate-switcher a,
+.opentranslate-switcher summary {
 	align-items: center;
-	gap: 4px;
-	text-decoration: none;
-	padding: 4px 8px;
-	border-radius: 3px;
 	color: inherit;
-	transition: background-color 0.15s;
+	display: inline-flex;
+	gap: 0.5em;
+	min-height: 1.75em;
+	text-decoration: none;
 }
 
-.wpot-language-switcher a:hover {
-	background-color: rgba(0, 0, 0, 0.05);
+.opentranslate-switcher a:hover {
+	text-decoration: underline;
 }
 
-.wpot-language-switcher a.active {
+.opentranslate-switcher .is-current a {
 	font-weight: 600;
-	background-color: rgba(0, 0, 0, 0.08);
 }
 
-.wpot-language-switcher img {
-	width: 18px;
-	height: 12px;
+.opentranslate-switcher img {
+	border-radius: 2px;
+	height: 0.9em;
+	width: 1.2em;
 	object-fit: cover;
-	border-radius: 1px;
 }
 
-/* Select/dropdown style */
-.wpot-language-switcher select {
-	padding: 4px 8px;
-	border: 1px solid #ccc;
-	border-radius: 3px;
-	font-size: 14px;
+.opentranslate-switcher .screen-reader-text {
+	clip-path: inset(50%);
+	height: 1px;
+	overflow: hidden;
+	position: absolute;
+	white-space: nowrap;
+	width: 1px;
+}
+
+/* A block, so that themes keep it inside the column of the text. */
+.opentranslate-switcher.is-dropdown {
+	display: block;
+	position: relative;
+}
+
+.opentranslate-switcher summary {
+	cursor: pointer;
+	list-style: none;
+}
+
+.opentranslate-switcher summary::-webkit-details-marker {
+	display: none;
+}
+
+.opentranslate-switcher summary::after {
+	border: solid currentcolor;
+	border-width: 0 1.5px 1.5px 0;
+	content: "";
+	height: 0.35em;
+	margin-block-start: -0.2em;
+	transform: rotate(45deg);
+	width: 0.35em;
+}
+
+.opentranslate-switcher.is-dropdown ul {
 	background: #fff;
+	border-radius: 4px;
+	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+	color: #1e1e1e;
+	flex-direction: column;
+	gap: 0;
+	inset-inline-start: 0;
+	min-width: 8em;
+	padding: 0.5em 0;
+	position: absolute;
+	top: calc(100% + 0.25em);
+	white-space: nowrap;
+	width: max-content;
+	z-index: 100;
 }
 
-/* Vertical layout */
-.wpot-language-switcher.wpot-vertical {
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 2px;
+.opentranslate-switcher.is-dropdown.is-end ul {
+	inset-inline: auto 0;
+}
+
+.opentranslate-switcher.is-dropdown li a {
+	box-sizing: border-box;
+	padding: 0.35em 1em;
+	width: 100%;
+}
+
+.opentranslate-suggestion {
+	align-items: center;
+	background: #1e1e1e;
+	border-radius: 999px;
+	bottom: 1rem;
+	color: #fff;
+	display: flex;
+	font-size: 1rem;
+	gap: 0.5rem;
+	inset-inline-end: 1rem;
+	padding: 0.5rem 0.75rem 0.5rem 1.25rem;
+	position: fixed;
+	z-index: 9999;
+}
+
+.opentranslate-suggestion[hidden] {
+	display: none;
+}
+
+.opentranslate-suggestion a {
+	color: inherit;
+}
+
+.opentranslate-suggestion button {
+	background: none;
+	border: 0;
+	color: inherit;
+	cursor: pointer;
+	font-size: 1.25rem;
+	height: 2rem;
+	line-height: 1;
+	width: 2rem;
 }

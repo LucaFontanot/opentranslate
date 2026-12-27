@@ -1,103 +1,149 @@
-=== WP OpenTranslate ===
-Contributors: opentranslate
-Tags: multilingual, translation, bilingual, language, i18n, l10n, visual editor, gutenberg, translate, multilanguage
-Requires at least: 6.0
-Tested up to: 6.7
+=== OpenTranslate ===
+Contributors: REPLACE-WITH-WORDPRESS-ORG-USERNAME
+Tags: multilingual, translation, translate, language switcher, woocommerce
+Requires at least: 6.5
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.1.0
-License: GPLv2 or later
+Stable tag: 1.0.0
+License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Unlimited free multilingual translations for WordPress. Visual editor, string-based architecture, no content duplication, complete SEO. 100% free forever.
+Translate your site in the normal WordPress editor or sentence by sentence, with translated addresses and optional machine translation.
 
 == Description ==
 
-WP OpenTranslate is a **100% free and open source** multilingual plugin that gives you the best of both worlds: visual point-and-click translation (like TranslatePress) with a solid performance-first architecture (like Polylang), without any of the artificial limits.
+OpenTranslate makes a WordPress site available in more than one language. It is free software: there is no paid version, no limit on the number of languages and no account to create.
 
-**Why WP OpenTranslate?**
+A page stays one WordPress post. The language you write in is the post itself, and each other language is stored next to it as a complete version with its own title, text, excerpt and address. Visitors receive the stored version, so nothing is translated while a page loads.
 
-* **Unlimited languages** — add as many as you need, forever free
-* **No content duplication** — one post works for all languages, no separate pages/posts to manage
-* **Visual editor** — translate directly on the front-end preview with click-and-type simplicity
-* **No separate slugs** — no duplicate permalinks to keep in sync
-* **Complete SEO** — automatic hreflang, canonical, Open Graph tags
-* **String-based architecture** — efficient database queries, no runtime HTML parsing overhead
-* **Gutenberg-native** — works with blocks out of the box
-* **Plugin & theme translation** — automatic gettext string discovery and translation
-* **SEO meta translation** — Yoast SEO and Rank Math compatible
-* **Slug translation** — translate permalinks for each language without creating duplicate posts
+= Two ways to translate =
 
-= How It Works =
+You choose for each page and each language, and you can move between the two. A third screen shows every sentence with all its languages at once.
 
-1. **Add languages** — configure your site languages (unlimited, free)
-2. **Strings are auto-discovered** — content, blocks, menus, widgets, SEO meta, plugin strings are all captured
-3. **Translate** — use the visual editor (point & click on the front-end) or the strings table in the admin
-4. **Done** — visitors see your site in their language with proper SEO tags
+* **Page view.** The normal WordPress editor, block or classic, opened in the language you pick. You can change the layout as well as the text.
+* **Sentence by sentence.** The original on one side, the translation on the other. The layout follows the original. When the original changes, sentences that did not change keep their translation and only the new ones are left to do. A changed title or excerpt is marked, so that you can check its translation.
 
-= Requirements =
+A page saved in the Page view keeps following the original as long as its structure still matches. If you leave with unsaved changes, they are offered the next time you open it. If you change the layout, that translation becomes independent, and you are told when the original changes.
 
-* WordPress 6.0+
-* PHP 7.4+
+Sentences you translate are remembered and offered again when the same sentence appears elsewhere on the site.
 
-= Frequently Asked Questions =
+= What it covers =
 
-= How is this different from TranslatePress? =
+* Posts, pages, public custom post types, synced patterns, categories, tags and other public taxonomies.
+* Translated addresses for posts, pages and terms, with the language as a folder (`example.com/it/`) or on its own domain or subdomain.
+* Site title, menus, widgets, block templates, and the texts of your theme and plugins.
+* The SEO titles and descriptions that Yoast SEO, Rank Math and SEOPress keep for each page.
+* `hreflang` links, and a canonical link to the original for pages that are not translated yet. The sitemap of each language lists translated content only.
+* Search in the language being read.
+* WooCommerce products, attributes, checkout texts, orders and customer emails.
+* Pages built with Elementor, sentence by sentence.
+* A language switcher as a block, a shortcode, a menu item or a PHP function.
+* Drafts, and a history with the last 10 changes of each translation.
+* A Translator role, for people who translate published content but do not edit the originals.
+* Optional machine translation with a service you choose. See "External services" below.
+* Import from Polylang, WPML, TranslatePress and the earlier WP OpenTranslate plugin.
+* WP-CLI commands under `wp opentranslate`, and a PHP class for other plugins.
+* AI assistants: on WordPress 6.9 and later, an assistant connected through the MCP Adapter plugin can read and write every language, within the permissions of its user.
 
-WP OpenTranslate uses string-based storage (not HTML output parsing), which is faster and more reliable. It also offers **unlimited languages** for free, while TranslatePress free limits you to one extra language. Plus, slug translation and SEO are fully included — no paid add-ons needed.
+OpenTranslate sets no cookies for visitors and never redirects them because of their browser language. If you turn on the optional notice that offers visitors their own language, the browser remembers with local storage that it was closed.
 
-= How is this different from Polylang? =
+= Good to know =
 
-WP OpenTranslate does **not duplicate content** — you maintain one post for all languages instead of creating separate posts per language. This means no duplicated pages, no separate slugs to manage, and a simpler workflow. Plus, you get a **visual editor** (like TranslatePress), which Polylang lacks entirely.
-
-= Can I migrate from TranslatePress or Polylang? =
-
-Migration tools are planned for a future release. Currently you can start fresh with WP OpenTranslate alongside an existing site.
-
-= Is this really 100% free? =
-
-Yes. WP OpenTranslate is licensed under GPLv2 (or later). There is no "Pro" version, no paid add-ons, no subscription. All features are free, always.
-
-= Does it work with page builders? =
-
-Gutenberg/block editor is fully supported. Elementor, Bricks, and other page builders are supported via a fallback HTML output scanner (configurable in settings). Native Elementor/Bricks widget integration is planned.
-
-= Does it work with WooCommerce? =
-
-Yes. WooCommerce product titles, descriptions, and text strings are translatable. Full WooCommerce integration (emails, checkout fields) is being developed.
+* Language folders and translated addresses need pretty permalinks (any structure other than "Plain").
+* The default language cannot be changed once translations exist, because the original pages are written in it.
+* The Elementor editor works on the original only. Translations of Elementor pages are made sentence by sentence.
+* Comments are not translated.
+* Texts that a theme or plugin prints with JavaScript cannot be translated in Site texts.
+* Site texts with a number have one plural form, which is not enough for languages such as Russian or Polish.
+* The texts of WordPress itself come from its language packs.
+* On pages that visitors already see, automatic translations wait as suggestions, unless you choose to publish them at once.
 
 == Installation ==
 
-1. Upload the `wp-opentranslate` folder to `/wp-content/plugins/`
-2. Activate the plugin through the 'Plugins' menu in WordPress
-3. Go to **OpenTranslate → Languages** to add your first language
-4. Start translating via **OpenTranslate → String Translation** or the **Translate Page** button in the admin bar
+1. Install and activate the plugin.
+2. Check that Settings > Permalinks is not set to "Plain".
+3. Open Translations > Languages, add your languages and save. Turn off "Visible to visitors" for a language that is not ready.
+4. Open Translations and choose a page to translate it sentence by sentence, or open the page in the editor and use the language tabs at the top.
+5. Open Translations > Site texts and choose "Look for new texts" to translate menus, widgets, theme and plugin texts.
+6. Show the language switcher: add the "Language switcher" block, the shortcode `[opentranslate_switcher]`, or a custom menu link whose address is `#opentranslate`.
+
+If you come from another multilingual plugin, make a backup first, then use Translations > Settings > Import. "Check" counts what would be imported without writing anything.
+
+== Frequently Asked Questions ==
+
+= What do visitors see when a page is not translated? =
+
+The original text, at the address of their language, with a canonical link to the original page. In the settings you can send them to the original page instead.
+
+= What happens when I change the original? =
+
+Translations that follow the original take the new layout and mark only what is new or changed. Until they are translated, those sentences appear in the original language. Independent translations stay as they are and are marked as outdated.
+
+= Which options does the switcher shortcode have? =
+
+`[opentranslate_switcher style="dropdown" flags="1" names="code" hide_current="1" hide_untranslated="1"]`
+
+`style` is `list` or `dropdown`, `names` is `full`, `code` or `none`, and the others are `0` or `1`.
+
+= Does it work with page caches? =
+
+The language depends only on the address, not on cookies or on the browser language, so each address always has one language.
+
+= Can I translate my own custom fields? =
+
+Yes. Add the names of the fields in Translations > Settings, under "Extra custom fields". Then translate them sentence by sentence, or in the boxes of the plugin they belong to. The Custom Fields box of WordPress is hidden while you edit a translation, because it can only show the original.
+
+= Are my translations deleted when I remove the plugin? =
+
+Not unless you ask for it. Turn on "Delete all translations when the plugin is deleted" in the settings before you delete the plugin. The keys of translation services are always deleted.
+
+= Does importing change the data of my old plugin? =
+
+No. The importers copy data and never change or delete it. Do not keep both plugins active after the import.
 
 == Screenshots ==
 
-1. Languages management — add unlimited languages
-2. String Translation panel — filter, search, translate all site strings
-3. Visual editor — point and click on the front-end
-4. Slug translation — translate permalinks per language
-5. Settings page — URL configuration and cache management
+1. The normal WordPress editor, with one tab for each language.
+2. Sentence by sentence: the original on one side, the translation on the other.
+3. All the languages of a page on one screen.
+4. What is translated and what is left to do.
+5. The translated page, with the language switcher in the menu.
+
+== External services ==
+
+The plugin works without any translation service. It can contact the services below. WordPress adds its version and the address of your site to the technical headers of every request it sends, and each service sees the IP address of your server.
+
+= WordPress.org language packs =
+
+When an administrator saves the language list, WordPress downloads the official translation of WordPress for each listed language that is not installed yet. The request goes to api.wordpress.org with your WordPress version, and the files come from downloads.wordpress.org. No content of your site is sent.
+
+[Privacy policy](https://wordpress.org/about/privacy/)
+
+= Machine translation services =
+
+These are all optional. Nothing is sent until an administrator chooses a service in Translations > Settings **and** someone asks for an automatic translation, in the Translations screens, with the command `wp opentranslate translate`, or through a plugin or an AI assistant that you connected to the site.
+
+What is sent: the texts that are still missing in the chosen page, term or list of site texts (title, sentences, excerpt and translatable custom fields such as SEO descriptions), the source and target language, and your key for the service. Sentences that were already translated on your site are not sent again. No data about your visitors is collected or sent, but the texts themselves are sent as they are, including any personal data written in them.
+
+**DeepL**, sent to api.deepl.com, or api-free.deepl.com with a free key. [Terms](https://www.deepl.com/en/pro-license), [privacy policy](https://www.deepl.com/en/privacy).
+
+**Google Cloud Translation**, sent to translation.googleapis.com. [Terms](https://cloud.google.com/terms), [privacy notice](https://cloud.google.com/terms/cloud-privacy-notice), [how Google uses the texts](https://docs.cloud.google.com/translate/data-usage).
+
+**LibreTranslate**, sent to the server whose address you enter. It is free software that you can [run yourself](https://github.com/LibreTranslate/LibreTranslate). On a server run by someone else, the terms and the privacy policy of that operator apply. For the service at libretranslate.com, see its [site](https://libretranslate.com/) and [privacy policy](https://portal.libretranslate.com/privacy.html).
+
+**OpenAI-compatible service**, sent to the address you enter, together with the model name, the names of the languages, fixed instructions and the notes for the translator you wrote in the settings. This can be a model on your own computer or server, such as Ollama, or a remote service, whose own terms and privacy policy apply. For OpenAI: [services agreement](https://openai.com/policies/services-agreement/), [privacy policy](https://openai.com/policies/privacy-policy/).
+
+**WordPress AI**, available on WordPress 7.0 and later. The same data as for an OpenAI-compatible service is handed to the AI service connected in Settings > Connectors, and WordPress sends it there. OpenTranslate does not see the key. The terms of the connected service apply:
+
+* Anthropic: [terms](https://www.anthropic.com/legal/commercial-terms), [privacy policy](https://www.anthropic.com/legal/privacy)
+* Google Gemini API: [terms](https://ai.google.dev/gemini-api/terms), [privacy policy](https://policies.google.com/privacy)
+* OpenAI: [services agreement](https://openai.com/policies/services-agreement/), [privacy policy](https://openai.com/policies/privacy-policy/)
+
+== Credits ==
+
+The flags come from [flag-icons](https://github.com/lipis/flag-icons), MIT license.
 
 == Changelog ==
 
-= 0.1.0 =
-* Initial beta release
-* Language management (unlimited languages)
-* Gutenberg block string extraction
-* String Translation panel (admin)
-* Visual editor (iframe + overlay)
-* Gettext/plugin string integration
-* URL language prefix (/en/page/)
-* SEO: hreflang, canonical, OG locale
-* Slug translation support
-* REST API for translations
-* Language switcher widget and block
-* Yoast SEO and Rank Math meta translation
-* Object cache support with transient fallback
-
-== Upgrade Notice ==
-
-= 0.1.0 =
-Initial release. No upgrade issues — install and go.
+= 1.0.0 =
+* First release of OpenTranslate, a complete rewrite of WP OpenTranslate. Translations made with the earlier plugin can be imported in Translations > Settings.

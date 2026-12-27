@@ -1,0 +1,18 @@
+# Used by "wp dist-archive". bin/build.sh and the release workflow copy a fixed list instead.
+/.*
+/AGENTS.md
+/README.md
+/bin
+/build
+/composer.json
+/composer.lock
+/composer.phar
+/dist
+/docker-compose*.yml
+/docs
+/node_modules
+/phpcs.xml.dist
+/tests
+/uploads.ini
+/vendor
+/wp
