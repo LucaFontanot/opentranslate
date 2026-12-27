@@ -382,14 +382,9 @@ class Rest_Api {
 			}
 		}
 		if ( current_user_can( 'install_languages' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-			require_once ABSPATH . 'wp-admin/includes/translation-install.php';
-			$installed = get_available_languages();
-			foreach ( $languages->all() as $language ) {
-				if ( 'en_US' !== $language['locale'] && ! in_array( $language['locale'], $installed, true ) && ! wp_download_language_pack( $language['locale'] ) ) {
-					/* translators: %s: language name. */
-					$notes[] = sprintf( __( 'WordPress has no language pack for %s, or it could not be downloaded.', 'opentranslate' ), $language['name'] );
-				}
+			foreach ( $languages->install_packs() as $name ) {
+				/* translators: %s: language name. */
+				$notes[] = sprintf( __( 'WordPress has no language pack for %s, or it could not be downloaded.', 'opentranslate' ), $name );
 			}
 		}
 		return array(

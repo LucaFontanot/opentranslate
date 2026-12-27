@@ -62,6 +62,7 @@ final class Plugin {
 			'rest'      => Rest_Api::class,
 			'abilities' => Abilities::class,
 			'compat'    => Compat::class,
+			'migration' => Migration::class,
 		);
 		if ( is_admin() ) {
 			$classes['admin'] = Admin::class;

@@ -4,7 +4,7 @@ Tags: multilingual, translation, translate, language switcher, woocommerce
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.0
+Stable tag: 2.1.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,8 @@ OpenTranslate sets no cookies for visitors and never redirects them because of t
 
 If you come from another multilingual plugin, make a backup first, then use Translations > Settings > Import. "Check" counts what would be imported without writing anything.
 
+If you come from WP OpenTranslate, make a backup and activate OpenTranslate. It turns the earlier plugin off, imports its translations and settings, checks them and removes it. A copy of its data stays in the database. Do not delete the earlier plugin before that, because it deletes its translations with it. On a multisite network, use the import in the settings of each site.
+
 == Frequently Asked Questions ==
 
 = What do visitors see when a page is not translated? =
@@ -115,7 +117,7 @@ The plugin works without any translation service. It can contact the services be
 
 = WordPress.org language packs =
 
-When an administrator saves the language list, WordPress downloads the official translation of WordPress for each listed language that is not installed yet. The request goes to api.wordpress.org with your WordPress version, and the files come from downloads.wordpress.org. No content of your site is sent.
+When an administrator saves the language list, or when the translations of WP OpenTranslate are taken over, WordPress downloads the official translation of WordPress for each listed language that is not installed yet. The request goes to api.wordpress.org with your WordPress version, and the files come from downloads.wordpress.org. No content of your site is sent.
 
 [Privacy policy](https://wordpress.org/about/privacy/)
 
@@ -144,6 +146,10 @@ What is sent: the texts that are still missing in the chosen page, term or list 
 The flags come from [flag-icons](https://github.com/lipis/flag-icons), MIT license.
 
 == Changelog ==
+
+= 2.1.0 =
+* Sites with WP OpenTranslate move to OpenTranslate on their own: activate the plugin, and it imports the translations and settings, checks them and removes the earlier plugin. Make a backup first.
+* The language switcher of WP OpenTranslate keeps working, as a shortcode, a block or a widget.
 
 = 2.0.0 =
 * First release of OpenTranslate, a complete rewrite of WP OpenTranslate. Translations made with the earlier plugin can be imported in Translations > Settings.

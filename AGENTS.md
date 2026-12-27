@@ -16,7 +16,7 @@
 
 It replaces "WP OpenTranslate" (`wpot_` prefix). Nothing of the old code is left. `includes/import/class-legacy.php` reads its tables.
 
-Design and reasons: `docs/DESIGN.md`. User documentation: `readme.txt`. Hooks and template functions: `README.md`.
+Design and reasons: `docs/DESIGN.md`. User documentation: `readme.txt`, and `README.md` as the page of the repository. PHP class, REST, abilities, hooks and template functions: `docs/API.md`. Test site, checks and releases: `docs/DEVELOPMENT.md`.
 
 ## 2. Rules that must not be broken
 
@@ -64,6 +64,7 @@ includes/
   class-abilities.php   tools for AI assistants through the Abilities API (WordPress 6.9)
   class-admin.php       menu, screens, editor tabs, list columns
   class-importer.php    finds and runs importers
+  class-migration.php   replaces WP OpenTranslate after activation: import, check, removal
   class-compat.php      loads compat/ classes when their plugin is active (plugins_loaded:20)
   class-cli.php         wp opentranslate
   functions.php         template functions
@@ -112,6 +113,8 @@ Object cache group: `opentranslate`. Call `Versions::clean()` after writing outs
 
 **Segments view.** `GET` and `POST opentranslate/v1/{post|term}/{id}/{lang}` through `Linked::view()` and `Linked::save()`. Sentences that are no longer in the original come back in `rejected`. Fields are stored with the hash of the `source` that was on screen, so they show as changed when the original moved on. When the original is saved, `Linked::refresh()` rebuilds its linked versions.
 
+**Coming from WP OpenTranslate.** `Migration::start()` runs on activation, only on a site with nothing translated yet. It turns the earlier plugin off and leaves its state in `opentranslate_migration`. A scheduled event or the list of plugins continues the import, twice: the second pass must write nothing. Only a person who may delete plugins triggers the removal, on a screen. `uninstall.php` of the earlier plugin is deleted before the rest, because it drops the tables with the translations. Links and repositories are never deleted.
+
 **Reading originals.** Wrap the code in `Plugin::get( 'editing' )->raw( $callback )`. To run code in another language, use `Plugin::languages()->in( $lang, $callback )`.
 
 ## 6. Conventions
@@ -138,4 +141,4 @@ docker compose -f docker-compose.test.yml exec -T cli cat /tmp/opentranslate.pot
 
 `docker-compose.yml` is a different thing: the owner's own site, with real data in `wp/` and in a Docker volume. It serves port 80 and mounts this repository as `wp-content/plugins/wp-opentranslate`. Never run tests there, and do not edit the file, reset the site or delete its data unless asked. The main file of the plugin changed its name, so the plugin must be activated again on that site.
 
-<!-- last-verified: 2026-12-27, reason: version 2.0.0 -->
+<!-- last-verified: 2026-12-27, reason: migration from WP OpenTranslate, README for users -->

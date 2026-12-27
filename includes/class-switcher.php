@@ -19,6 +19,7 @@ class Switcher {
 	 */
 	public function hooks() {
 		add_shortcode( 'opentranslate_switcher', array( $this, 'render' ) );
+		add_action( 'init', array( $this, 'register_old' ), 20 );
 		add_action( 'init', array( $this, 'register' ) );
 		add_filter( 'wp_get_nav_menu_items', array( $this, 'expand_menu_item' ), 20 );
 		add_filter( 'render_block_core/navigation-link', array( $this, 'expand_navigation_link' ), 60, 2 );
@@ -65,6 +66,49 @@ class Switcher {
 					return $html ? '<div ' . get_block_wrapper_attributes() . '>' . $html . '</div>' : '';
 				},
 			)
+		);
+	}
+
+	/**
+	 * Keeps the shortcode and the block of the earlier plugin working in pages that have them.
+	 */
+	public function register_old() {
+		$render = function ( $args ) {
+			return $this->render( self::old_arguments( (array) $args ) );
+		};
+		if ( ! shortcode_exists( 'wpot_switcher' ) ) {
+			add_shortcode( 'wpot_switcher', $render );
+		}
+		if ( ! \WP_Block_Type_Registry::get_instance()->is_registered( 'wpot/language-switcher' ) ) {
+			register_block_type(
+				'wpot/language-switcher',
+				array(
+					'api_version'     => 3,
+					'supports'        => array( 'inserter' => false ),
+					'attributes'      => array(
+						'display'   => array( 'type' => 'string', 'default' => 'list' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+						'showFlags' => array( 'type' => 'boolean', 'default' => false ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+						'showNames' => array( 'type' => 'boolean', 'default' => true ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+					),
+					'render_callback' => $render,
+				)
+			);
+		}
+	}
+
+	/**
+	 * Turns the options of the earlier switcher into those of render().
+	 *
+	 * @param array $args display, show_flags or showFlags, show_names or showNames.
+	 * @return string[] style, flags, names.
+	 */
+	public static function old_arguments( array $args ) {
+		$flags = wp_validate_boolean( $args['show_flags'] ?? $args['showFlags'] ?? false );
+		$names = wp_validate_boolean( $args['show_names'] ?? $args['showNames'] ?? true );
+		return array(
+			'style' => 'dropdown' === ( $args['display'] ?? '' ) ? 'dropdown' : 'list',
+			'flags' => $flags ? '1' : '0',
+			'names' => $names ? 'full' : ( $flags ? 'none' : 'code' ),
 		);
 	}
 

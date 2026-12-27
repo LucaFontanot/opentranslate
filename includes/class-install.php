@@ -47,6 +47,7 @@ class Install {
 			return;
 		}
 		self::upgrade();
+		Migration::start();
 	}
 
 	/**
@@ -214,7 +215,7 @@ class Install {
 		foreach ( self::TABLES as $name ) {
 			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::table( $name ) ) ); // phpcs:ignore WordPress.DB
 		}
-		foreach ( array( 'languages', 'settings', 'db_version', 'credentials', 'texts' ) as $option ) {
+		foreach ( array( 'languages', 'settings', 'db_version', 'credentials', 'texts', 'migration', 'migration_lock' ) as $option ) {
 			delete_option( 'opentranslate_' . $option );
 		}
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'opentranslate_texts_' ) . '%' ) ); // phpcs:ignore WordPress.DB

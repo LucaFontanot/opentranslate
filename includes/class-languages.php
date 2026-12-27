@@ -214,6 +214,24 @@ class Languages {
 	}
 
 	/**
+	 * Downloads the translation of WordPress for each language that does not have it yet.
+	 *
+	 * @return string[] Names of the languages without one.
+	 */
+	public function install_packs() {
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+		$installed = get_available_languages();
+		$missing   = array();
+		foreach ( $this->all() as $language ) {
+			if ( 'en_US' !== $language['locale'] && ! in_array( $language['locale'], $installed, true ) && ! wp_download_language_pack( $language['locale'] ) ) {
+				$missing[] = $language['name'];
+			}
+		}
+		return $missing;
+	}
+
+	/**
 	 * Normalises a language code for use in URLs.
 	 *
 	 * @param string $code Raw code.

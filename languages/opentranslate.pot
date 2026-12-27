@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-27T12:20:40+00:00\n"
-"Project-Id-Version: OpenTranslate 2.0.0\n"
+"POT-Creation-Date: 2026-12-27T14:13:10+00:00\n"
+"Project-Id-Version: OpenTranslate 2.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/opentranslate\n"
 "X-Domain: opentranslate\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -141,8 +141,8 @@ msgid "Original"
 msgstr ""
 
 #: includes/class-admin.php:458
-#: includes/class-switcher.php:156
-#: includes/class-switcher.php:260
+#: includes/class-switcher.php:200
+#: includes/class-switcher.php:304
 #: assets/js/admin.js:129
 #: assets/js/admin.js:238
 #: assets/js/admin.js:768
@@ -393,6 +393,32 @@ msgstr ""
 msgid "Connect an AI service in Settings > Connectors first."
 msgstr ""
 
+#: includes/class-migration.php:303
+msgid "The translations of WP OpenTranslate could not all be imported. Nothing of that plugin was deleted. Try again from Translations > Settings > Import."
+msgstr ""
+
+#. translators: 1: number of pages and posts, 2: number of categories and tags, 3: number of site texts.
+#: includes/class-migration.php:308
+#, php-format
+msgid "The translations of WP OpenTranslate were imported. Pages and posts: %1$s. Categories and tags: %2$s. Site texts: %3$s."
+msgstr ""
+
+#: includes/class-migration.php:309
+msgid "The earlier plugin was removed. A copy of its data stays in the database."
+msgstr ""
+
+#: includes/class-migration.php:309
+msgid "The earlier plugin is turned off but could not be removed. You can delete it from this site."
+msgstr ""
+
+#: includes/class-migration.php:311
+msgid "It used a separate menu for each language. Now one menu serves them all: check its labels in Translations > Site texts."
+msgstr ""
+
+#: includes/class-migration.php:315
+msgid "OpenTranslate is importing the translations of WP OpenTranslate. This page reloads until it is finished."
+msgstr ""
+
 #: includes/class-rest-api.php:231
 msgid "Pages that visitors already see were not changed. The automatic texts wait there as suggestions, sentence by sentence."
 msgstr ""
@@ -412,7 +438,7 @@ msgid "A page of the site already uses the address /%s/. It is hidden by the new
 msgstr ""
 
 #. translators: %s: language name.
-#: includes/class-rest-api.php:391
+#: includes/class-rest-api.php:387
 #, php-format
 msgid "WordPress has no language pack for %s, or it could not be downloaded."
 msgstr ""
@@ -425,11 +451,11 @@ msgstr ""
 msgid "Unknown source."
 msgstr ""
 
-#: includes/class-switcher.php:40
+#: includes/class-switcher.php:41
 msgid "Language switcher"
 msgstr ""
 
-#: includes/class-switcher.php:259
+#: includes/class-switcher.php:303
 msgid "Close"
 msgstr ""
 
