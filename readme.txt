@@ -1,5 +1,5 @@
 === OpenTranslate ===
-Contributors: REPLACE-WITH-WORDPRESS-ORG-USERNAME
+Contributors: lucafont
 Tags: multilingual, translation, translate, language switcher, woocommerce
 Requires at least: 6.5
 Tested up to: 7.2
