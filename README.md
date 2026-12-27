@@ -1,186 +1,148 @@
-# OpenTranslate
+<p align="center">
+  <img src=".wordpress-org/banner-1544x500.png" alt="OpenTranslate: one page, every language">
+</p>
 
-A free multilingual plugin for WordPress. A page is one post: the default language is the post itself, and every other language is a complete stored version of it. Versions are written in the native editor or sentence by sentence. The user documentation is in [readme.txt](readme.txt) and the reasons behind the design are in [docs/DESIGN.md](docs/DESIGN.md).
+<p align="center">
+  <a href="https://github.com/LucaFontanot/opentranslate/releases/latest"><img src="https://img.shields.io/github/v/release/LucaFontanot/opentranslate?label=release&color=0c4137" alt="Latest release"></a>
+  <a href="https://github.com/LucaFontanot/opentranslate/actions/workflows/ci.yml"><img src="https://github.com/LucaFontanot/opentranslate/actions/workflows/ci.yml/badge.svg?branch=master" alt="Checks"></a>
+  <img src="https://img.shields.io/badge/WordPress-6.5%2B-0c4137" alt="WordPress 6.5 or later">
+  <img src="https://img.shields.io/badge/PHP-7.4%2B-0c4137" alt="PHP 7.4 or later">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-0c4137" alt="License: GPL 2.0 or later"></a>
+</p>
 
-Requires WordPress 6.5 and PHP 7.4. There is no build step for the JavaScript and CSS, and no Composer package is needed at run time.
+**OpenTranslate makes your WordPress site multilingual, for free.** Translate pages in the editor you already use, or sentence by sentence with the original at your side. Addresses, menus, SEO and your WooCommerce shop are translated too.
 
-## Quick start
+There is no paid version, no limit on languages or pages, and no account to create.
 
-You need Docker with Compose.
+**[Download the latest version](https://github.com/LucaFontanot/opentranslate/releases/latest/download/opentranslate.zip)** · [Get started](#get-started) · [Questions](#questions) · [For developers](#for-developers)
 
-```bash
-bin/test-env.sh
-```
+## One page, not five copies
 
-This starts WordPress at <http://localhost:8130>, installs it on the first run and activates the plugin from your working copy. The test login is at the top of `docker-compose.test.yml`. The site is disposable:
+Your page stays a single page. The language you write in is the page itself, and the other languages are stored next to it, each with its own title, text, excerpt and address. You do not have to keep a separate copy of the site for every language.
 
-```bash
-docker compose -f docker-compose.test.yml down -v   # delete it
-```
+When you change the original, the translations that follow it take the new layout. Sentences you did not touch keep their translation, and only the new ones are left to do.
 
-Useful variables: `OT_PORT` (port), `WP_TAG` (tag of the `wordpress` image, for example `6.5`) and `COMPOSE_PROJECT_NAME`, to run several sites side by side.
+## Two ways to translate
 
-## Checks
+Choose for each page and each language, and change your mind whenever you like.
 
-```bash
-# Tests. They create and delete content, and refuse to run outside a local environment.
-docker compose -f docker-compose.test.yml exec -T cli wp eval-file wp-content/plugins/opentranslate/tests/run.php
-# One case, a file of tests/cases
-docker compose -f docker-compose.test.yml exec -T cli wp eval-file wp-content/plugins/opentranslate/tests/run.php editing
+### In the WordPress editor
 
-# Coding standards
-composer install && composer lint
+Every language is a tab. Open one and edit the page as usual, layout included.
 
-# Package: dist/opentranslate.zip
-bin/build.sh
-```
+![The WordPress editor with a tab for each language: English, Italian, German, Spanish and French](.wordpress-org/screenshot-1.png)
 
-The cases for other plugins are skipped until that plugin is active on the test site. Elementor needs more memory than WP-CLI has by default: use `php -d memory_limit=1G /usr/local/bin/wp` in place of `wp`.
+### Sentence by sentence
 
-## Releases
+The original is on one side and the translation on the other. The layout follows the original by itself. Sentences you have already translated are offered again when they appear elsewhere on the site.
 
-1. Write the new version in the header of `opentranslate.php`, in `OPENTRANSLATE_VERSION` and in `Stable tag`, and add its entry to the changelog in `readme.txt`.
-2. Merge into `master`, then push the tag:
+![The original sentences of a page next to their Spanish translation, with one sentence left to do](.wordpress-org/screenshot-2.png)
 
-```bash
-git tag v1.2.3 && git push origin v1.2.3
-```
+You can also work on all the languages of a page on one screen:
 
-`.github/workflows/release.yml` runs every check, publishes a GitHub release with `opentranslate.zip` and the changelog entry, and sends that same package to WordPress.org. Sites then receive the update from WordPress.org: its [rules](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/) do not allow a listed plugin to update itself from another server.
+![Each sentence of a page with its Italian, German, Spanish and French translations](.wordpress-org/screenshot-3.png)
 
-The last step is off until the plugin is approved there. To turn it on, create the environment `wordpress-org` in the settings of the repository, limit it to tags `v*`, add the secrets `SVN_USERNAME` and `SVN_PASSWORD` to it, and set the repository variable `WORDPRESS_ORG_DEPLOY` to `true`.
+## See what is left to do
 
-## API for plugins and themes
+The overview shows how far each language is, and which pages are missing or have changed since they were translated.
 
-`OpenTranslate\API` is the class other code should use. Its methods are static and stay compatible between versions; everything else in the namespace can change. It is ready from the action `opentranslate_loaded`, so check that it exists and call it from `init` on:
+![The list of pages with the state of each language and a progress bar for each](.wordpress-org/screenshot-4.png)
 
-```php
-use OpenTranslate\API;
+## What your visitors get
 
-if ( class_exists( API::class ) ) {
-	$lang = API::get_current_language();                 // "it"
+A site that reads as if it was written in their language: translated addresses such as `example.com/it/chi-siamo/`, menus, search results and a language switcher.
 
-	// Run code in another language, or use switch_language() and restore_language().
-	$title = API::in_language( 'de', fn() => get_the_title( $id ) );
+![A translated page in Italian, with the language switcher in the menu](.wordpress-org/screenshot-5.png)
 
-	// Read and write a translation. The original is never touched.
-	$page   = API::get_translation( $id, 'it' );         // null if there is none
-	$result = API::save_translation( $id, 'it', array(
-		'title'     => 'Chi siamo',
-		'sentences' => array(
-			array( 'source' => 'Our story', 'target' => 'La nostra storia' ),
-		),
-		'status'    => 'publish',
-	) );
-	if ( is_wp_error( $result ) ) {
-		error_log( $result->get_error_message() );
-	}
-}
-```
+Translations are stored on your site, so nothing is translated while a page loads. OpenTranslate sets no cookies for visitors and never redirects them because of their browser language.
 
-| Method | Does |
+## What it covers
+
+| Part of the site | What is translated or included |
 |---|---|
-| `get_current_language()`, `get_default_language()`, `get_languages()` | Languages of the request and of the site |
-| `switch_language( $lang )`, `restore_language()`, `in_language( $lang, $callback )` | Change the current language |
-| `get_original( $id, $type )` | Texts in the default language |
-| `get_translation( $id, $lang, $type )` | One translation, published or not |
-| `get_sentences( $id, $lang, $type )` | Original and translation, sentence by sentence |
-| `get_status( $id, $type )` | State of every language: `missing`, `pending`, `draft` or `done` |
-| `get_url( $id, $lang, $type )` | Address in a language |
-| `can_translate( $id, $type )` | Whether the current user may translate |
-| `save_translation( $id, $lang, $fields, $type )` | Creates or changes a translation |
-| `delete_translation( $id, $lang, $type )` | Deletes a translation |
-| `machine_translate( $id, $lang, $type )` | Fills what is missing with the configured service |
-| `as_system( $callback )` | Skips the check of the current user, for scheduled tasks |
+| **Content** | Posts, pages, custom post types, categories, tags and other public taxonomies, synced patterns, custom fields |
+| **The rest of the site** | Site title, menus, widgets, block templates, and the texts of your theme and plugins |
+| **Addresses** | Translated slugs, with the language as a folder (`example.com/it/`) or on its own domain or subdomain |
+| **SEO** | `hreflang` and canonical links, sitemaps, and the titles and descriptions of Yoast SEO, Rank Math and SEOPress |
+| **WooCommerce** | Products, attributes, checkout texts, orders, and emails in the language of the customer |
+| **Elementor** | Pages translated sentence by sentence |
+| **Language switcher** | A block, a shortcode, a menu item or a PHP function |
+| **Working together** | Drafts, the last 10 changes of each translation, and a Translator role that cannot edit the originals |
 
-`$type` is `post` (the default, for every post type) or `term`. The original is the post itself: change it with `wp_update_post()`, which always writes the default language, whatever the current one is. Linked translations follow it at once, and new sentences wait to be translated. Methods that write check the current user. Methods that read do not, like `get_post()`. All fields are described in [class-api.php](includes/class-api.php).
+### Automatic translation, if you want it
 
-## REST API
+Get a first draft from the service you prefer: **DeepL**, **Google Cloud Translation**, **LibreTranslate**, any **OpenAI-compatible service**, including a model on your own computer, or the AI service connected to WordPress 7.0. Some of these services charge for their use.
 
-| Request | Effect |
-|---|---|
-| `GET /wp/v2/pages/5?lang=it` | Reads the translation. For headless sites |
-| `POST /wp/v2/pages/5?lang=it` | Writes title, content, excerpt, slug, translatable meta and status of the translation. A new one is a draft until `status` is `publish` |
-| `GET`, `POST`, `DELETE /opentranslate/v1/post/5/it` | Sentence by sentence. `term` in place of `post` for categories and tags |
+Nothing is sent until you choose a service and ask for a translation. On pages that visitors already see, automatic translations wait for your review, unless you choose to publish them at once. What each service receives is described in [External services](readme.txt).
 
-Fields that languages share, such as the author, the date and the categories, belong to the original in both cases. With `?lang=`, requests that would change the original by mistake are refused: creating or deleting content, terms, WooCommerce products and batches.
+### AI assistants
 
-## AI assistants (MCP)
+On WordPress 6.9 and later, an assistant connected through the [MCP Adapter](https://github.com/WordPress/mcp-adapter) plugin can read and write every language, within the permissions of its user.
 
-On WordPress 6.9 and later the plugin registers these [abilities](https://developer.wordpress.org/apis/abilities-api/): `opentranslate/list-languages`, `find-content`, `get-content`, `save-content`, `machine-translate` and `delete-translation`. With the [MCP Adapter](https://github.com/WordPress/mcp-adapter) plugin active, an assistant connected to the site finds them on its own. It works with the permissions of the user it signs in with, so a user with the role Translator can translate and cannot change originals.
+## Get started
 
-One call changes one language. To change a page everywhere, the assistant saves the original and then each translation. Sentences written this way are marked as not reviewed by a person. Servers that are not based on abilities only see the original, unless they use the REST requests above.
+You need WordPress 6.5 and PHP 7.4 or later.
 
-To withhold a tool, filter its arguments:
+1. Download [`opentranslate.zip`](https://github.com/LucaFontanot/opentranslate/releases/latest/download/opentranslate.zip). In WordPress, go to **Plugins > Add New > Upload Plugin**, choose the file and activate it.
+2. Check that **Settings > Permalinks** is not set to "Plain".
+3. Open **Translations > Languages** and add your languages. Turn off "Visible to visitors" for a language that is not ready.
+4. Open a page in the editor and use the language tabs, or choose it in **Translations** to work sentence by sentence.
+5. In **Translations > Site texts**, choose "Look for new texts" to translate menus, widgets and the texts of your theme and plugins.
+6. Show the language switcher: add the "Language switcher" block, the shortcode `[opentranslate_switcher]`, or a menu link whose address is `#opentranslate`.
 
-```php
-add_filter( 'wp_register_ability_args', function ( $args, $name ) {
-	if ( 'opentranslate/delete-translation' === $name ) {
-		$args['meta']['mcp']['public'] = false;
-	}
-	return $args;
-}, 10, 2 );
-```
+A version installed from GitHub does not update itself: to update, upload the new zip in the same way and confirm that it replaces the old one.
 
-## Template functions
+### Coming from another plugin?
 
-| Function | Returns |
-|---|---|
-| `opentranslate_current_language()` | Code of the language being served, for example `it` |
-| `opentranslate_get_languages()` | Languages shown to visitors, by code, with `name`, `locale`, `tag`, `flag`, `rtl`, `url`, `current` and `translated` |
-| `opentranslate_switcher( $args )` | Prints the switcher. Same options as the shortcode |
-| `opentranslate_get_permalink( $post, $lang )` | Permalink of a post in a language |
+**From WP OpenTranslate**, the earlier version of this plugin, there is nothing to do by hand. Make a backup, then install and activate OpenTranslate: it turns the old plugin off, imports languages, translations and settings, checks that nothing is missing and removes the old plugin. A copy of the old data stays in the database. Do not delete the old plugin yourself before that: it would delete your translations with it.
 
-Call them after `plugins_loaded`.
+**From Polylang, WPML or TranslatePress**, make a backup, turn the other plugin off, then open **Translations > Settings > Import**. "Check" counts what would be imported without writing anything. The data of the old plugin is copied, never changed or deleted.
 
-## Hooks
+## Questions
 
-Actions:
+<details>
+<summary><strong>What do visitors see when a page is not translated?</strong></summary>
 
-| Hook | Arguments |
-|---|---|
-| `opentranslate_loaded` | none. Every module is ready |
-| `opentranslate_version_saved` | `$type` (`post` or `term`), `$id`, `$lang` |
-| `opentranslate_version_deleted` | `$type`, `$id`, `$lang` (empty: all languages) |
-| `opentranslate_languages_saved` | `$languages` |
+The original text, at the address of their language, with a canonical link to the original page. In the settings you can send them to the original page instead.
+</details>
 
-Filters:
+<details>
+<summary><strong>Will it slow down my site?</strong></summary>
 
-| Hook | Changes |
-|---|---|
-| `opentranslate_post_types`, `opentranslate_taxonomies` | What can be translated |
-| `opentranslate_meta_keys` | Custom fields that hold text. `*` matches any characters |
-| `opentranslate_source` | Texts of an original that translations are made from |
-| `opentranslate_text_attributes` | Block attributes and builder settings that hold text |
-| `opentranslate_served_version` | Version given to visitors (`$version, $type, $id, $lang`) |
-| `opentranslate_switcher_items` | Languages in the switcher |
-| `opentranslate_alternates` | URLs used for `hreflang`, by language code |
-| `opentranslate_string_sources`, `opentranslate_scan` | Sources of site texts, and the texts found in one |
-| `opentranslate_providers` | Machine translation services |
+Visitors get translations that are already stored, and the number of database queries does not grow with the number of pages you have. The automatic tests of the project check this. Search in a translated language is the exception: it reads the texts, so it takes longer on very large sites.
+</details>
 
-A machine translation service of your own needs a label and a callback. The callback returns one translation for each text, in the same order, or a `WP_Error`:
+<details>
+<summary><strong>Does it work with page caches?</strong></summary>
 
-```php
-add_filter( 'opentranslate_providers', function ( $list ) {
-	$list['mine'] = array(
-		'label'    => 'My service',
-		'fields'   => array( 'key' ),
-		'callback' => function ( $texts, $source_locale, $target_locale ) {
-			return my_translate( $texts, $source_locale, $target_locale );
-		},
-	);
-	return $list;
-} );
-```
+The language depends only on the address, not on cookies or on the browser, so each address always has one language.
+</details>
 
-Credentials can be set in `wp-config.php` in place of the settings screen: `OPENTRANSLATE_DEEPL_KEY`, `OPENTRANSLATE_GOOGLE_KEY`, `OPENTRANSLATE_LIBRE_URL`, `OPENTRANSLATE_LIBRE_KEY`, `OPENTRANSLATE_OPENAI_URL`, `OPENTRANSLATE_OPENAI_KEY` and `OPENTRANSLATE_OPENAI_MODEL`.
+<details>
+<summary><strong>What happens to my translations if I remove the plugin?</strong></summary>
 
-## WP-CLI
+They stay in the database, unless you turn on "Delete all translations when the plugin is deleted" in the settings. The original pages are normal WordPress pages and are not affected.
+</details>
 
-`wp opentranslate languages | add-language | translate | scan | import`. Run `wp help opentranslate` for the options.
+<details>
+<summary><strong>What can it not do?</strong></summary>
 
-## Contributing
+- The default language cannot be changed once translations exist.
+- The Elementor editor works on the original only. Translations are made sentence by sentence.
+- Comments, and texts that a theme or plugin prints with JavaScript, are not translated.
+- Site texts with a number have one plural form, which is not enough for languages such as Russian or Polish.
+</details>
 
-Keep changes small, add a test in `tests/cases` for each behaviour you change, and run the tests and `composer lint` before you open a pull request. Conventions and the map of the code are in [AGENTS.md](AGENTS.md).
+More answers are in the [user documentation](readme.txt).
 
-License: GPL-2.0-or-later.
+## For developers
+
+- [API for plugins, themes and assistants](docs/API.md): PHP class, REST, MCP abilities, hooks, template functions and WP-CLI
+- [Working on the plugin](docs/DEVELOPMENT.md): test site, checks and releases
+- [Design](docs/DESIGN.md): how it works and why
+
+Found a problem or missing something? [Open an issue](https://github.com/LucaFontanot/opentranslate/issues). Pull requests are welcome.
+
+## License
+
+[GPL-2.0-or-later](LICENSE). The flags come from [flag-icons](https://github.com/lipis/flag-icons), MIT license.
