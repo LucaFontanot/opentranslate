@@ -1,97 +1,113 @@
-name: CI — WP OpenTranslate
+name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [master]
   pull_request:
-    branches: [main]
+  # The release workflow runs the same checks and publishes the package they produced.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  php-lint:
-    name: PHP Syntax Check
+  lint:
+    name: PHP ${{ matrix.php }} syntax
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '7.4'
-          tools: parallel-lint
-      - name: Lint PHP files
-        run: parallel-lint --exclude vendor --exclude wp .
-
-  phpcs:
-    name: Coding Standards
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.0'
-          tools: composer
-      - name: Install dependencies
-        run: composer install --no-progress --prefer-dist
-      - name: Run PHPCS
-        run: composer lint || true
-
-  phpunit:
-    name: PHPUnit Tests
-    runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
-        php: ['7.4', '8.0', '8.2']
-        wp: ['6.4', '6.7']
-        exclude:
-          - php: '7.4'
-            wp: '6.7'
-    services:
-      mysql:
-        image: mariadb:10.6
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: wordpress_test
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
+        # The oldest and the newest. PHPCompatibility checks the versions between them in "Coding standards".
+        php: ['7.4', '8.5']
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
-          extensions: mysql, mysqli
-          tools: composer
           coverage: none
+      - run: find opentranslate.php uninstall.php includes -name '*.php' -print0 | xargs -0 -n1 php -l
 
-      - name: Install WordPress test suite
-        run: |
-          bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1 ${{ matrix.wp }}
-
-      - name: Run PHPUnit
-        run: ./vendor/bin/phpunit
-        working-directory: ${{ github.workspace }}
-
-  e2e:
-    name: E2E (Playwright)
+  phpcs:
+    name: Coding standards
     runs-on: ubuntu-latest
-    needs: phpunit
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '20'
-      - name: Install Playwright
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+      - run: composer install --no-progress --no-interaction
+      - run: composer lint
+
+  package:
+    name: Plugin Check on the package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bin/build.sh
+      - run: unzip -q dist/opentranslate.zip -d package
+      - uses: WordPress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1.1.9
+        with:
+          build-dir: package/opentranslate
+          slug: opentranslate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: dist/opentranslate.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    name: Tests, WordPress ${{ matrix.wp }} ${{ matrix.plugin }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Image tags of wordpress on Docker Hub: the oldest supported version and the newest.
+        wp: ['6.5', 'latest']
+        plugin: ['']
+        include:
+          - { wp: latest, plugin: woocommerce, case: woocommerce }
+          - { wp: latest, plugin: elementor, case: elementor }
+          - { wp: latest, plugin: wordpress-seo, case: seo-plugins }
+          - { wp: latest, plugin: seo-by-rank-math, case: seo-plugins }
+          - { wp: latest, plugin: wp-seopress, case: seo-plugins }
+          - { wp: latest, plugin: 'https://github.com/WordPress/mcp-adapter/releases/download/v0.7.4/mcp-adapter.zip', case: api }
+    env:
+      WP_TAG: ${{ matrix.wp }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bin/test-env.sh
+      - name: Install ${{ matrix.plugin }}
+        if: matrix.plugin != ''
+        run: docker compose -f docker-compose.test.yml exec -T cli wp plugin install ${{ matrix.plugin }} --activate
+      - name: Italian texts of WooCommerce
+        if: matrix.plugin == 'woocommerce'
+        run: docker compose -f docker-compose.test.yml exec -T cli wp language plugin install woocommerce it_IT
+      - name: Run tests
+        run: >
+          docker compose -f docker-compose.test.yml exec -T cli
+          php -d memory_limit=1G /usr/local/bin/wp eval-file
+          wp-content/plugins/opentranslate/tests/run.php ${{ matrix.case }}
+      - name: Show logs
+        if: failure()
         run: |
-          npm init -y
-          npm install @playwright/test
-          npx playwright install chromium
-      - name: Run E2E tests
-        run: npx playwright test tests/e2e/ || echo "E2E tests not yet configured"
-        continue-on-error: true
+          docker compose -f docker-compose.test.yml logs --tail=100
+          docker compose -f docker-compose.test.yml exec -T cli tail -n 50 wp-content/debug.log || true
