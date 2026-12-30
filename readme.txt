@@ -153,7 +153,7 @@ The flags come from [flag-icons](https://github.com/lipis/flag-icons), MIT licen
 * If the other plugin refuses a sentence, the reason is shown next to it and your text stays there.
 * This content can be written in any language of the site, not only in the default one.
 * Automatic translation keeps placeholders such as {field:email}, and translates the words of links written as [words](address) without touching the address.
-* Security: an automatic translation, of pages too, is used only if it leaves the shortcodes exactly as they are, attributes included. If you change an attribute by hand, the editor points it out.
+* Security: an automatic translation, of pages too, is used only if it leaves the shortcodes exactly as they are, attributes included. You are told when a sentence has to be translated by hand for this reason, and such a page stays a draft. If you change an attribute by hand, the editor points it out.
 * The sentences you have already translated stay with their language if you change the default language before you translate any page.
 * For developers: new PHP methods to register content, to translate texts and to use the translation memory. See the documentation on GitHub.
 

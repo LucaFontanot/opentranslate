@@ -45,9 +45,9 @@ if ( class_exists( API::class ) ) {
 | `machine_translate( $id, $lang, $type )` | Fills what is missing with the configured service |
 | `as_system( $callback )` | Skips the check of the current user, for scheduled tasks |
 | `register_source( $key, $args )` | Makes the objects of a plugin translatable. See below |
-| `translate_texts( $lang, $texts, $from = '' )` | Translates any texts with the memory and the configured service. Same keys in the answer; what could not be translated is missing |
+| `translate_texts( $lang, $texts, $from = '' )` | Translates any texts with the memory and the configured service. Same keys in the answer; what could not be translated is missing. The error `opentranslate_busy` means that nothing was sent or paid: try again shortly |
 | `find_translations( $lang, $texts, $from = '' )` | Looks in the memory only. Same keys, for the texts it knows: `text`, and `machine` (not reviewed by a person) |
-| `remember( $lang, $pairs, $from = '', $machine = false )` | Teaches the memory a list of `source` and `target` |
+| `remember( $lang, $pairs, $from = '', $machine = false )` | Teaches the memory a list of `source` and `target`. `false` if nothing was stored |
 
 The last three work between any two languages of the site. `$from` is the language of the texts, and the default language when it is empty. Pairs of different languages never mix. `translate_texts()` and `find_translations()` only return translations with the same tags, attributes and placeholders as the text. Automatic ones also have the same registered shortcodes, attributes included. `translate_texts()` and `remember()` need the capability `opentranslate_translate`.
 

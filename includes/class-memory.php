@@ -19,15 +19,29 @@ defined( 'ABSPATH' ) || exit;
 class Memory {
 
 	/**
-	 * Option with the changes of the default language that are not finished: old code, new code, step.
+	 * Option with the default language the plain hashes belong to: code, locale, and done, which is
+	 * false while the sentences are filed again.
 	 */
-	const REFILE = 'opentranslate_refile';
+	const FILED = 'opentranslate_memory_language';
+
+	/**
+	 * Lock for databases without GET_LOCK().
+	 */
+	const LOCK = 'opentranslate_memory_lock';
+
+	/**
+	 * Whether this request has waited for another process in vain. It does not wait again.
+	 *
+	 * @var bool
+	 */
+	private $has_waited = false;
 
 	/**
 	 * Registers hooks.
 	 */
 	public function hooks() {
-		add_action( 'update_option_' . Languages::OPTION, array( $this, 'follow_default' ), 10, 2 );
+		add_filter( 'pre_update_option_' . Languages::OPTION, array( $this, 'keep_default' ), 10, 2 );
+		add_action( 'update_option_' . Languages::OPTION, array( $this, 'is_filed' ), 20, 0 );
 	}
 
 	/**
@@ -97,16 +111,18 @@ class Memory {
 	 * @param array[] $pairs List of source, target, machine.
 	 * @param string  $from  Code of the language of the sources. Empty: the default one.
 	 * @param bool    $force Whether to skip the check of the current user.
+	 * @return bool False if nothing was stored.
 	 */
 	public function store( $lang, array $pairs, $from = '', $force = false ) {
 		global $wpdb;
 		if ( ! $force && get_current_user_id() && ! current_user_can( 'opentranslate_translate' ) ) {
-			return;
+			return false;
 		}
 		if ( ! $this->is_filed() ) {
-			return;
+			return false;
 		}
-		$table = Install::table( 'memory' );
+		$table  = Install::table( 'memory' );
+		$stored = false;
 		foreach ( array_chunk( $pairs, 200 ) as $chunk ) {
 			$values = array();
 			foreach ( $chunk as $pair ) {
@@ -116,71 +132,155 @@ class Memory {
 				$values[] = $wpdb->prepare( '(%s,%s,%s,%s,%d)', $lang, self::key( $pair[0], $from ), $pair[0], $pair[1], empty( $pair[2] ) ? 0 : 1 );
 			}
 			if ( $values ) {
-				$wpdb->query( "INSERT INTO $table (lang,hash,source,target,machine) VALUES " . implode( ',', $values ) . ' ON DUPLICATE KEY UPDATE target = IF( VALUES(machine) = 1 AND machine = 0, target, VALUES(target) ), machine = LEAST( machine, VALUES(machine) )' ); // phpcs:ignore WordPress.DB
+				$done   = $wpdb->query( "INSERT INTO $table (lang,hash,source,target,machine) VALUES " . implode( ',', $values ) . ' ON DUPLICATE KEY UPDATE target = IF( VALUES(machine) = 1 AND machine = 0, target, VALUES(target) ), machine = LEAST( machine, VALUES(machine) )' ); // phpcs:ignore WordPress.DB
+				$stored = $stored || false !== $done;
 			}
 		}
+		return $stored;
 	}
 
 	/**
-	 * Files the sentences again when the default language changes, which is possible only as
-	 * long as no page is translated. Without this, those of the old one would answer for the new one.
+	 * Writes down the default language before the list of languages changes, on sites that have not done it yet.
 	 *
-	 * @param mixed $old Languages before.
 	 * @param mixed $new Languages after.
+	 * @param mixed $old Languages before.
+	 * @return mixed Languages after.
 	 */
-	public function follow_default( $old, $new ) {
+	public function keep_default( $new, $old ) {
 		$old = is_array( $old ) ? (array) reset( $old ) : array();
-		$new = is_array( $new ) ? (array) reset( $new ) : array();
-		if ( empty( $old['code'] ) || empty( $new['code'] ) || $old['code'] === $new['code'] || ( $old['locale'] ?? '' ) === ( $new['locale'] ?? '' ) ) {
-			return; // The same language, perhaps with another code.
+		if ( ! empty( $old['code'] ) && ! get_option( self::FILED ) ) {
+			self::file_under( $old );
 		}
-		// Written down first: whatever interrupts the work, the next use of the memory goes on with it.
-		$changes   = (array) get_option( self::REFILE, array() );
-		$changes[] = array( $old['code'], $new['code'], 'out' );
-		update_option( self::REFILE, $changes, true );
-		$this->is_filed();
+		return $new;
 	}
 
 	/**
-	 * Whether every sentence is filed under the present default language. Finishes what is left to do.
+	 * Saves the default language the plain hashes belong to.
 	 *
-	 * @return bool False when it cannot be finished now. The memory must not be used then.
+	 * @param array $language Language.
+	 * @param bool  $done     Whether all its sentences are filed.
 	 */
-	private function is_filed() {
-		global $wpdb;
-		if ( empty( wp_load_alloptions()[ self::REFILE ] ) ) {
+	private static function file_under( array $language, $done = true ) {
+		update_option(
+			self::FILED,
+			array(
+				'code'   => $language['code'],
+				'locale' => $language['locale'] ?? '',
+				'done'   => $done,
+			),
+			true
+		);
+	}
+
+	/**
+	 * Whether every sentence is filed under the present default language. If not, files them again:
+	 * those of the old one would answer for the new one. The default language can change only as long
+	 * as no page is translated.
+	 *
+	 * @return bool False when it cannot be done now. The memory must not be used then.
+	 */
+	public function is_filed() {
+		$languages = Plugin::languages();
+		$new       = (array) $languages->get( $languages->default_code() );
+		$filed     = get_option( self::FILED );
+		if ( empty( $new['code'] ) ) {
 			return true;
 		}
-		// The database frees the lock when the process that holds it dies.
-		$lock = 'ot_' . md5( DB_NAME . Install::table( 'memory' ) );
-		if ( '0' === $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 10 )', $lock ) ) ) { // phpcs:ignore WordPress.DB
+		if ( ! $filed ) {
+			self::file_under( $new );
+			return true;
+		}
+		if ( self::is_same( $filed, $new ) ) {
+			return true;
+		}
+		$lock = $this->lock();
+		if ( ! $lock ) {
 			return false;
 		}
 		try {
 			// Another process may have finished it while this one waited.
 			wp_cache_delete( 'alloptions', 'options' );
-			wp_cache_delete( self::REFILE, 'options' );
-			$changes = (array) get_option( self::REFILE, array() );
-			while ( $changes ) {
-				list( $old, $new, $step ) = $changes[0];
-				if ( ! $this->refile( $step, $old, $new ) ) {
+			$filed = get_option( self::FILED );
+			if ( ( array_column( (array) get_option( Languages::OPTION ), 'code' )[0] ?? '' ) !== $new['code'] ) {
+				return false; // The default language has changed since this process read it.
+			}
+			if ( self::is_same( $filed, $new ) ) {
+				return true;
+			}
+			// Finish or take back what was interrupted. After that only the sentences of this language have plain hashes.
+			if ( ! $filed['done'] && ! $this->refile( 'in', $filed['code'] ) ) {
+				return false;
+			}
+			// With the same locale it is the same language with another code.
+			if ( $filed['code'] !== $new['code'] && $filed['locale'] !== $new['locale'] ) {
+				// First out, then in: a sentence can be written the same in both languages.
+				self::file_under( $filed, false );
+				if ( ! $this->refile( 'out', $filed['code'] ) ) {
 					return false;
 				}
-				// First out, then in: a sentence can be written the same in both languages.
-				if ( 'out' === $step ) {
-					$changes[0][2] = 'in';
-				} else {
-					array_shift( $changes );
-				}
-				if ( $changes ) {
-					update_option( self::REFILE, $changes, true );
-				} else {
-					delete_option( self::REFILE );
+				self::file_under( $new, false );
+				if ( ! $this->refile( 'in', $new['code'] ) ) {
+					return false;
 				}
 			}
+			self::file_under( $new );
 			return true;
 		} finally {
+			$this->unlock( $lock );
+		}
+	}
+
+	/**
+	 * Whether the memory is filed under a language, and completely.
+	 *
+	 * @param array $filed    Value of the option.
+	 * @param array $language Language.
+	 * @return bool
+	 */
+	private static function is_same( array $filed, array $language ) {
+		return $filed['done'] && $filed['code'] === $language['code'] && $filed['locale'] === $language['locale'];
+	}
+
+	/**
+	 * Takes the lock, so that two processes do not file the sentences at the same time.
+	 *
+	 * @return string What unlock() needs. Empty: another process has it.
+	 */
+	private function lock() {
+		global $wpdb;
+		// The database frees this one when the process that holds it dies.
+		$name  = 'ot_' . md5( DB_NAME . Install::table( 'memory' ) );
+		$quiet = $wpdb->suppress_errors( true );
+		$got   = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, %d )', $name, $this->has_waited ? 0 : 10 ) ); // phpcs:ignore WordPress.DB
+		$wpdb->suppress_errors( $quiet );
+		if ( null !== $got ) {
+			$this->has_waited = $this->has_waited || ! $got;
+			return $got ? $name : '';
+		}
+		// Not every database has it. Written without add_option(), which can succeed twice at once.
+		$token = time() . '.' . wp_generate_password( 12, false );
+		if ( $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", self::LOCK, $token ) ) ) { // phpcs:ignore WordPress.DB
+			return $token;
+		}
+		$old = (string) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LOCK ) ); // phpcs:ignore WordPress.DB
+		// The process that held it was interrupted.
+		if ( (int) $old < time() - 10 * MINUTE_IN_SECONDS && $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", $token, self::LOCK, $old ) ) ) { // phpcs:ignore WordPress.DB
+			return $token;
+		}
+		return '';
+	}
+
+	/**
+	 * Gives the lock back.
+	 *
+	 * @param string $lock Answer of lock().
+	 */
+	private function unlock( $lock ) {
+		global $wpdb;
+		if ( 0 === strpos( $lock, 'ot_' ) ) {
 			$wpdb->query( $wpdb->prepare( 'DO RELEASE_LOCK( %s )', $lock ) ); // phpcs:ignore WordPress.DB
+		} else {
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", self::LOCK, $lock ) ); // phpcs:ignore WordPress.DB
 		}
 	}
 
@@ -188,11 +288,10 @@ class Memory {
 	 * One step of a change of the default language. It can be repeated: rows that are done are left alone.
 	 *
 	 * @param string $step "out" for the sentences of the old language, "in" for those of the new one.
-	 * @param string $old  Language code.
-	 * @param string $new  Language code.
+	 * @param string $code Code of that language.
 	 * @return bool
 	 */
-	private function refile( $step, $old, $new ) {
+	private function refile( $step, $code ) {
 		global $wpdb;
 		$table = Install::table( 'memory' );
 		$last  = 0;
@@ -207,9 +306,9 @@ class Memory {
 			foreach ( $rows as $row ) {
 				$last  = (int) $row->id;
 				$plain = Segmenter::hash( $row->source );
-				if ( ( 'out' === $step ? $plain : self::foreign( $plain, $new ) ) === $row->hash ) {
+				if ( ( 'out' === $step ? $plain : self::foreign( $plain, $code ) ) === $row->hash ) {
 					$ids[ $last ] = $row->hash;
-					$case        .= $wpdb->prepare( ' WHEN %d THEN %s', $last, 'out' === $step ? self::foreign( $plain, $old ) : $plain );
+					$case        .= $wpdb->prepare( ' WHEN %d THEN %s', $last, 'out' === $step ? self::foreign( $plain, $code ) : $plain );
 				}
 			}
 			if ( $ids ) {

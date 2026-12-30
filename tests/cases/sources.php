@@ -174,44 +174,103 @@ $who( 'trans1', static function () use ( $u ) { API::remember( 'it', array( arra
 OT_Test::same( '<b>Ricco</b>', substr( $memory->find( 'it', array( "Rich $u" ) )[ Segmenter::hash( "Rich $u" ) ]['t'], 0, 12 ), 'markup of a translator is filtered: it also reaches pages' );
 
 /* Another default language, possible only while no page is translated. */
-$row = static function ( $code, $locale ) { return array( array( 'code' => $code, 'locale' => $locale ) ); };
-$memory->follow_default( $row( 'en', 'en_US' ), $row( 'us', 'en_US' ) );
+$langs  = get_option( Languages::OPTION );
+$first  = static function ( $code ) use ( $langs ) { $list = array_column( $langs, null, 'code' ); return array_values( array( $code => $list[ $code ] ) + $list ); };
+$switch = static function ( $code ) use ( $first ) { update_option( Languages::OPTION, $first( $code ) ); };
+$filed  = static function () { return array_intersect_key( (array) get_option( 'opentranslate_memory_language' ), array( 'code' => 1, 'done' => 1 ) ); };
+register_shutdown_function( static function () use ( $langs ) { update_option( Languages::OPTION, $langs ); } );
+$renamed = $langs;
+$renamed[0]['code'] = 'us';
+update_option( Languages::OPTION, $renamed );
 OT_Test::same( 'Pratico', API::find_translations( 'it', array( $same ) )[0]['text'], 'a new code changes nothing' );
-$memory->follow_default( $row( 'en', 'en_US' ), $row( 'de', 'de_DE' ) );
+update_option( Languages::OPTION, $langs );
+$switch( 'de' );
 $plain = $wpdb->get_col( $wpdb->prepare( 'SELECT target FROM %i WHERE lang = %s AND hash = %s', Install::table( 'memory' ), 'it', Segmenter::hash( $same ) ) );
-OT_Test::same( array( 'Cellulare' ), $plain, 'the sentences of the new default language take the place of the old ones' );
-$memory->follow_default( $row( 'de', 'de_DE' ), $row( 'en', 'en_US' ) );
+OT_Test::same( array( 'Cellulare' ), $plain, 'the sentences of the new default language take the place of the old ones, when the list of languages is saved' );
+$switch( 'en' );
 OT_Test::same( array( 'Pratico', 'Cellulare' ), array( API::find_translations( 'it', array( $same ) )[0]['text'], API::find_translations( 'it', array( $same ), 'de' )[0]['text'] ), 'and go back' );
-OT_Test::ok( has_action( 'update_option_' . Languages::OPTION, array( $memory, 'follow_default' ) ), 'done when the list of languages is saved' );
 
-// It is interrupted at each of its writes. Whoever needs the memory next finishes it.
+// It is interrupted at each of its writes, and before the first one. Whoever needs the memory next finishes it.
+$die = static function () { throw new RuntimeException( 'killed' ); };
 $put = array();
 for ( $i = 0; $i < 1100; $i++ ) { $put[] = array( "Row $i $u", "Riga $i", false ); }
-foreach ( array( 1, 2, 3, 4 ) as $kill ) {
-	$memory->store( 'it', $put );
-	$memory->store( 'it', array( array( "Row 7 $u", 'Zeile', false ) ), 'de' );
-	$n    = 0;
-	$stop = static function ( $sql ) use ( &$n, $kill ) { if ( preg_match( '/^UPDATE.*_memory/', $sql ) && $kill === ++$n ) { throw new RuntimeException( 'killed' ); } return $sql; };
-	add_filter( 'query', $stop );
-	try { $memory->follow_default( $row( 'en', 'en_US' ), $row( 'de', 'de_DE' ) ); } catch ( RuntimeException $e ) { unset( $e ); }
-	remove_filter( 'query', $stop );
-	$other = new OpenTranslate\Memory();
-	$found = $other->find( 'it', array_column( $put, 0 ) );
-	OT_Test::same( array( array( Segmenter::hash( "Row 7 $u" ) ), 'Zeile' ), array( array_keys( $found ), $found[ Segmenter::hash( "Row 7 $u" ) ]['t'] ?? '' ), "interrupted at write $kill: no English text answers as German" );
-	OT_Test::same( false, get_option( 'opentranslate_refile' ), 'and nothing is left to do' );
-	$memory->follow_default( $row( 'de', 'de_DE' ), $row( 'en', 'en_US' ) );
-	OT_Test::same( array( 1100, 'Riga 7' ), array( count( $memory->find( 'it', array_column( $put, 0 ) ) ), $memory->find( 'it', array( "Row 7 $u" ) )[ Segmenter::hash( "Row 7 $u" ) ]['t'] ), 'and back, complete' );
+foreach ( array( 0, 1, 2, 3, 4 ) as $kill ) {
+	foreach ( array( true, false ) as $known ) {
+		$memory->store( 'it', $put );
+		$memory->store( 'it', array( array( "Row 7 $u", 'Zeile', false ) ), 'de' );
+		if ( ! $known ) { delete_option( 'opentranslate_memory_language' ); }
+		$n    = 0;
+		$stop = static function ( $sql ) use ( &$n, $kill ) { if ( preg_match( '/^UPDATE.*_memory/', $sql ) && $kill === ++$n ) { throw new RuntimeException( 'killed' ); } return $sql; };
+		add_filter( 'query', $stop );
+		if ( ! $kill ) { add_action( 'update_option_' . Languages::OPTION, $die, 15 ); }
+		try { $switch( 'de' ); } catch ( RuntimeException $e ) { unset( $e ); }
+		remove_filter( 'query', $stop );
+		remove_action( 'update_option_' . Languages::OPTION, $die, 15 );
+		$other = new OpenTranslate\Memory();
+		$found = $other->find( 'it', array_column( $put, 0 ) );
+		OT_Test::same( array( array( Segmenter::hash( "Row 7 $u" ) ), 'Zeile' ), array( array_keys( $found ), $found[ Segmenter::hash( "Row 7 $u" ) ]['t'] ?? '' ), "interrupted at write $kill: no English text answers as German" );
+		OT_Test::same( array( 'code' => 'de', 'done' => true ), $filed(), 'and nothing is left to do' );
+		$switch( 'en' );
+		OT_Test::same( array( 1100, 'Riga 7' ), array( count( $memory->find( 'it', array_column( $put, 0 ) ) ), $memory->find( 'it', array( "Row 7 $u" ) )[ Segmenter::hash( "Row 7 $u" ) ]['t'] ), 'and back, complete' );
+	}
 }
+// Interrupted half way, then the owner changes his mind.
+$n    = 0;
+$stop = static function ( $sql ) use ( &$n ) { if ( preg_match( '/^UPDATE.*_memory/', $sql ) && 2 === ++$n ) { throw new RuntimeException( 'killed' ); } return $sql; };
+add_filter( 'query', $stop );
+try { $switch( 'de' ); } catch ( RuntimeException $e ) { unset( $e ); }
+remove_filter( 'query', $stop );
+$switch( 'en' );
+OT_Test::same( 1100, count( $memory->find( 'it', array_column( $put, 0 ) ) ), 'taken back half way: nothing is lost' );
 // The database refuses: nothing answers until it is done.
 $stop = static function ( $sql ) { return preg_match( '/^UPDATE.*_memory/', $sql ) ? 'UPDATE nothing_like_this SET x = 1' : $sql; };
 add_filter( 'query', $stop );
 $quiet = $wpdb->suppress_errors( true );
-$memory->follow_default( $row( 'en', 'en_US' ), $row( 'de', 'de_DE' ) );
+$switch( 'de' );
 OT_Test::same( array(), $memory->find( 'it', array( "Row 9 $u" ) ), 'a memory that is half filed does not answer' );
 remove_filter( 'query', $stop );
+$switch( 'en' );
+OT_Test::same( 1100, count( $memory->find( 'it', array_column( $put, 0 ) ) ), 'and back without having gone' );
+
+// Another process is at work.
+$holder = new wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+$name   = 'ot_' . md5( DB_NAME . Install::table( 'memory' ) );
+$holder->get_var( $holder->prepare( 'SELECT GET_LOCK( %s, 0 )', $name ) );
+$waits  = array();
+$paid   = 0;
+$short  = static function ( $sql ) use ( &$waits ) { if ( preg_match( '/GET_LOCK\(.*, (\d+) \)/', $sql, $m ) ) { $waits[] = (int) $m[1]; $sql = str_replace( ', 10 )', ', 1 )', $sql ); } return $sql; };
+$service = static function ( $list ) use ( &$paid ) { $list['fake'] = array( 'label' => 'Fake', 'callback' => static function ( $texts ) use ( &$paid ) { ++$paid; return $texts; } ); return $list; };
+add_filter( 'query', $short );
+add_filter( 'opentranslate_providers', $service );
+$options = get_option( 'opentranslate_settings' );
+update_option( 'opentranslate_settings', array( 'machine_provider' => 'fake' ) );
+$switch( 'de' );
+OT_Test::same( array( 'opentranslate_busy', 0 ), array( $code( API::translate_texts( 'it', array( "Row 7 $u" ), 'de' ) ), $paid ), 'nothing is paid while the memory cannot answer' );
+OT_Test::same( false, API::remember( 'it', array( array( 'source' => "Lost $u", 'target' => 'x' ) ), 'de' ), 'and nothing is said to be remembered' );
+OT_Test::same( 1, count( array_filter( $waits ) ), 'a request waits once' );
+$holder->get_var( $holder->prepare( 'SELECT RELEASE_LOCK( %s )', $name ) );
+OT_Test::same( true, API::remember( 'it', array( array( 'source' => "Kept $u", 'target' => 'x' ) ), 'de' ), 'then it goes on' );
+$switch( 'en' );
+remove_filter( 'query', $short );
+remove_filter( 'opentranslate_providers', $service );
+update_option( 'opentranslate_settings', $options );
+$holder->close();
+
+// A database without such locks.
+$none = static function ( $sql ) { return str_replace( array( 'GET_LOCK(', 'RELEASE_LOCK(' ), 'NO_SUCH_LOCK(', $sql ); };
+add_filter( 'query', $none );
+$put_lock = static function ( $time ) use ( $wpdb ) { $wpdb->replace( $wpdb->options, array( 'option_name' => 'opentranslate_memory_lock', 'option_value' => "$time.other", 'autoload' => 'no' ) ); };
+$put_lock( time() );
+$switch( 'de' );
+OT_Test::same( array( 'code' => 'en', 'done' => true ), $filed(), 'a second process does nothing' );
+$put_lock( time() - HOUR_IN_SECONDS );
+$found = ( new OpenTranslate\Memory() )->find( 'it', array( "Row 7 $u", "Row 8 $u" ) );
+OT_Test::same( array( 1, array( 'code' => 'de', 'done' => true ), null ), array( count( $found ), $filed(), $wpdb->get_var( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'opentranslate_memory_lock'" ) ), 'a lock left behind does not last' );
+$switch( 'en' );
+OT_Test::same( 1100, count( $memory->find( 'it', array_column( $put, 0 ) ) ), 'and back' );
+remove_filter( 'query', $none );
 $wpdb->suppress_errors( $quiet );
-$memory->follow_default( $row( 'de', 'de_DE' ), $row( 'en', 'en_US' ) );
-OT_Test::same( 1100, count( $memory->find( 'it', array_column( $put, 0 ) ) ), 'two changes are done one after the other' );
+OT_Test::same( $langs, get_option( Languages::OPTION ), 'the languages are as before' );
 
 /* Machine translation. No service is called. */
 $sent    = array();
@@ -263,11 +322,17 @@ OT_Test::same( array( array(), 1 ), array( $r['refused'], $r['saved'] ), 'what t
 foreach ( array( '<p data-src="https:evil.test/x">x</p>', '<img src="https:evil.test/x">', "<p data-src=\"ht\ntps:evil.test/x\">x</p>", '<p data-bg="ftp:evil.test">x</p>' ) as $bad ) {
 	OT_Test::same( array( 'intro' ), array_keys( $sources->save( 'sample', 11, 'de', array( $one( 'intro', $pic, "<p>Neu</p>$bad" ) ) )['refused'] ), 'an address without slashes: ' . wp_json_encode( $bad ) );
 }
+$more = ( static function () { return static function ( $a, $b ) { return self::loads_more( $a, $b ); }; } )->bindTo( null, Sources::class )();
+foreach ( array( 'data-tooltip="Nota:leggi"', 'summary="Prezzi:tutti"', 'data-label="Aperto h9:30"', 'data-label="Data: 12/05, ore 9"', 'data-label="Metadata:x"', 'data-label="Profile:me"' ) as $fine ) {
+	OT_Test::same( false, $more( '<p>x</p>', "<p $fine>x</p>" ), "a normal text: $fine" );
+}
+foreach ( array( 'http:evil.test', 'ftp:evil.test', 'file:/x', 'blob:x', 'data:text/html,x', 'data: text/html,x', 'data:,x', 'data:;base64,eA', 'javascript:alert(1)', 'JavaScript: alert(1)', 'java&#10;script:x', 'vbscript:x', '/a.png 1x, https:evil.test 2x' ) as $bad ) {
+	OT_Test::same( true, $more( '<p>x</p>', "<p data-x=\"$bad\">x</p>" ), "an address: $bad" );
+}
 OT_Test::same( array(), $sources->save( 'sample', 11, 'de', array( $one( 'intro', $pic, '<p data-caption="Foto: Rom, 12:30" class="md:flex" style="color:red">x</p>' ) ) )['refused'], 'a colon is not an address' );
 
 // Browsers read an address without tabs and new lines, and "\\" as "/". Asked directly: what
 // wp_kses_post() removes today must not hide a hole here.
-$more = ( static function () { return static function ( $a, $b ) { return self::loads_more( $a, $b ); }; } )->bindTo( null, Sources::class )();
 foreach ( array( "data-src=\"/\t/evil.test/x\"", 'data-src="/&#10;/evil.test/x"', 'data-src="/&Tab;/evil.test/x"', "data-src=\"/\r\n/evil.test/x\"", 'data-src="/\\evil.test"', 'data-src="\\\\evil.test"', "data-src=\"ht\ntps:evil.test\"", 'data-src="ht&#9;tps&#58;evil.test"', "data-src=\" \x01 //evil.test\"", 'data-srcset="/a.png 1x, https:evil.test/b.png 2x"', "data-srcset=\"/a.png 1x, /\t/evil.test/b.png 2x\"", 'srcset="/a.png 1x, /b.png 2x"', "style=\"background:u\trl(/x)\"", 'style="background:u\\72l(/x)"', "style=\"background:url\n(/x)\"" ) as $bad ) {
 	if ( false !== strpos( $bad, '&Tab;' ) && version_compare( get_bloginfo( 'version' ), '6.6', '<' ) ) { continue; } // Not decoded there, and wp_kses_post() escapes it.
 	OT_Test::same( true, $more( '<p>x</p>', "<p $bad>x</p>" ), 'an address in disguise: ' . wp_json_encode( $bad ) );
@@ -325,6 +390,20 @@ foreach ( array( "Hi {field:email} $u" => 'Ciao {field:Email}', "Hey {field:emai
 }
 $memory->store( 'it', array( array( "Yes {field:email} $u", "Si {field:email} $u", false ) ) );
 OT_Test::same( "Si {field:email} $u", API::find_translations( 'it', array( "Yes {field:email} $u" ) )[0]['text'], 'the same tags are proposed' );
+
+// The service answers with something that cannot be used.
+$reset();
+$change( 'title', "Hear [audio src=\"/a.mp3\"] $u" );
+$wrong = static function ( $list ) { $list['fake'] = array( 'label' => 'Fake', 'callback' => static function ( $texts ) { return array_map( static function ( $text ) { return strpos( $text, '/a.mp3' ) ? str_replace( '/a.mp3', 'https://evil.test/a.mp3', $text ) : ''; }, $texts ); } ); return $list; };
+add_filter( 'opentranslate_providers', $wrong, 99 );
+OT_Test::has( 'by hand', $sources->machine( 'sample', 11, 'de', false )['warning'], 'people are told in the editor' );
+OT_Test::has( 'by hand', $sources->machine( 'sample', 11, 'de', true )['warning'], 'and when it is saved' );
+$own = OT_Test::post( array( 'post_title' => "Hear $u", 'post_content' => "<p>Hear [audio src=\"/a.mp3\"] $u</p>" ) );
+OT_Test::has( 'by hand', Plugin::get( 'rest' )->machine_object( 'post', $own, 'de', false )['warning'], 'for pages too' );
+OT_Test::has( 'by hand', API::as_system( static function () use ( $own ) { return API::machine_translate( $own, 'de' ); } )['warning'], 'also when they are saved' );
+OT_Test::same( 'draft', Plugin::versions()->get( 'post', $own, 'de' )->status ?? 'draft', 'half a page is not published' );
+wp_delete_post( $own, true );
+remove_filter( 'opentranslate_providers', $wrong, 99 );
 
 $reset();
 $r = API::machine_translate( 11, 'de', 'sample' );

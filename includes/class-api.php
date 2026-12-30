@@ -241,10 +241,7 @@ final class API {
 				$list[] = array( $source[0], $text, $machine );
 			}
 		}
-		if ( $list ) {
-			Plugin::get( 'memory' )->store( $lang, $list, (string) $from, true );
-		}
-		return (bool) $list;
+		return $list && Plugin::get( 'memory' )->store( $lang, $list, (string) $from, true );
 	}
 
 	/*

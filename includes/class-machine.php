@@ -138,9 +138,13 @@ class Machine {
 		}
 		$this->error = null;
 		$memory      = Plugin::get( 'memory' );
-		$known       = $memory->find( $lang, $texts, $from );
-		$result      = array();
-		$todo        = array();
+		if ( ! $memory->is_filed() ) {
+			// Nothing is bought twice, nor bought and then lost.
+			return new \WP_Error( 'opentranslate_busy', __( 'The translation memory is being updated. Try again shortly.', 'opentranslate' ), array( 'status' => 503 ) );
+		}
+		$known  = $memory->find( $lang, $texts, $from );
+		$result = array();
+		$todo   = array();
 		foreach ( $texts as $key => $text ) {
 			$hash = Segmenter::hash( $text );
 			if ( isset( $known[ $hash ] ) && ( ! $exact || self::has_same_markup( $text, $known[ $hash ]['t'] ) ) ) {
@@ -158,6 +162,7 @@ class Machine {
 		}
 		$config = $this->providers()[ $provider ];
 		$done   = array();
+		$lost   = false;
 		foreach ( $this->batches( $todo, max( 1, (int) $config['batch'] ), (int) $config['size'] ) as $batch ) {
 			$reply = $this->call( $provider, $config, array_values( $batch ), $source, $target );
 			if ( is_wp_error( $reply ) ) {
@@ -174,6 +179,8 @@ class Machine {
 				if ( '' !== $text && self::has_same_markup( $batch[ $hash ], $text ) && self::has_same_shortcodes( $batch[ $hash ], $text ) ) {
 					$done[ $hash ] = $text;
 					$learn[]       = array( $batch[ $hash ], $text, true );
+				} else {
+					$lost = $lost || '' !== $text;
 				}
 			}
 			// Stored at once: what has been paid for survives an error or a timeout.
@@ -181,6 +188,9 @@ class Machine {
 		}
 		if ( $this->error && ! $done ) {
 			return $this->error;
+		}
+		if ( $lost && ! $this->error ) {
+			$this->error = new \WP_Error( 'opentranslate_by_hand', __( 'Some sentences have to be translated by hand: the service did not keep their tags, placeholders or shortcodes.', 'opentranslate' ) );
 		}
 		foreach ( $texts as $key => $text ) {
 			$hash = Segmenter::hash( $text );

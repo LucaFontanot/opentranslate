@@ -284,7 +284,8 @@ class Rest_Api {
 		if ( '' === $view['slug']['target'] && ! empty( $done['title'] ) && '' !== $view['slug']['source'] ) {
 			$data['slug'] = sanitize_title( $done['title'] );
 		}
-		return $linked->save( $type, $id, $lang, $this->limit_status( $type, $id, $data ) );
+		$saved = $linked->save( $type, $id, $lang, $this->limit_status( $type, $id, $data ) );
+		return is_wp_error( $saved ) || ! $machine->error ? $saved : $saved + array( 'warning' => $machine->error->get_error_message() );
 	}
 
 	/**

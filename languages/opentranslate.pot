@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-30T13:21:06+00:00\n"
+"POT-Creation-Date: 2026-12-30T13:44:14+00:00\n"
 "Project-Id-Version: OpenTranslate 2.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/opentranslate\n"
 "X-Domain: opentranslate\n"
@@ -65,12 +65,12 @@ msgid "Delete a translation"
 msgstr ""
 
 #: includes/class-abilities.php:273
-#: includes/class-api.php:815
+#: includes/class-api.php:812
 msgid "This is not one of the languages to translate into."
 msgstr ""
 
 #: includes/class-abilities.php:346
-#: includes/class-api.php:787
+#: includes/class-api.php:784
 #: includes/class-linked.php:124
 #: includes/class-linked.php:312
 #: includes/class-linked.php:439
@@ -79,7 +79,7 @@ msgid "The original could not be found."
 msgstr ""
 
 #: includes/class-abilities.php:416
-#: includes/class-api.php:796
+#: includes/class-api.php:793
 msgid "The original has changed since it was read. Read it again. Nothing was saved."
 msgstr ""
 
@@ -280,33 +280,33 @@ msgstr ""
 msgid "Only the first %d items were checked. Use the search to find the others."
 msgstr ""
 
-#: includes/class-api.php:531
+#: includes/class-api.php:528
 msgid "This content belongs to another plugin. Delete its translation there, or save its sentences as empty texts."
 msgstr ""
 
-#: includes/class-api.php:534
+#: includes/class-api.php:531
 msgid "There is no translation in this language."
 msgstr ""
 
 #. translators: %s: names of fields.
-#: includes/class-api.php:687
+#: includes/class-api.php:684
 #, php-format
 msgid "This content is translated sentence by sentence, without: %s"
 msgstr ""
 
-#: includes/class-api.php:693
+#: includes/class-api.php:690
 msgid "Each sentence needs a target, and its source or the source_hash of the original."
 msgstr ""
 
-#: includes/class-api.php:721
+#: includes/class-api.php:718
 msgid "Nothing was saved."
 msgstr ""
 
-#: includes/class-api.php:778
+#: includes/class-api.php:775
 msgid "You are not allowed to use automatic translation."
 msgstr ""
 
-#: includes/class-api.php:856
+#: includes/class-api.php:853
 #: includes/class-editing.php:81
 #: includes/class-editing.php:194
 #: includes/class-editing.php:263
@@ -314,46 +314,46 @@ msgid "You are not allowed to translate this content into this language."
 msgstr ""
 
 #. translators: %s: names of fields.
-#: includes/class-api.php:875
+#: includes/class-api.php:872
 #, php-format
 msgid "Unknown field: %s"
 msgstr ""
 
 #. translators: %s: name of a field.
-#: includes/class-api.php:880
+#: includes/class-api.php:877
 #, php-format
 msgid "This field must be a text: %s"
 msgstr ""
 
-#: includes/class-api.php:884
+#: includes/class-api.php:881
 msgid "The status must be \"publish\" or \"draft\"."
 msgstr ""
 
-#: includes/class-api.php:891
+#: includes/class-api.php:888
 msgid "Send the content or the sentences, not both."
 msgstr ""
 
-#: includes/class-api.php:894
+#: includes/class-api.php:891
 #: includes/class-editing.php:377
 msgid "This page is made with a page builder. Translate it sentence by sentence."
 msgstr ""
 
-#: includes/class-api.php:899
+#: includes/class-api.php:896
 msgid "This translation has a content of its own and no longer follows the original. Send its content."
 msgstr ""
 
-#: includes/class-api.php:903
+#: includes/class-api.php:900
 msgid "Each sentence needs a target, and a key or a source."
 msgstr ""
 
 #. translators: %s: name of a custom field.
-#: includes/class-api.php:911
+#: includes/class-api.php:908
 #, php-format
 msgid "This custom field cannot be translated: %s"
 msgstr ""
 
 #. translators: %s: name of a custom field.
-#: includes/class-api.php:915
+#: includes/class-api.php:912
 #, php-format
 msgid "This custom field is translated sentence by sentence: %s"
 msgstr ""
@@ -390,41 +390,49 @@ msgstr ""
 msgid "Unknown target language."
 msgstr ""
 
-#: includes/class-machine.php:157
+#: includes/class-machine.php:143
+msgid "The translation memory is being updated. Try again shortly."
+msgstr ""
+
+#: includes/class-machine.php:161
 msgid "Choose a machine translation service in the settings first."
 msgstr ""
 
-#: includes/class-machine.php:222
+#: includes/class-machine.php:193
+msgid "Some sentences have to be translated by hand: the service did not keep their tags, placeholders or shortcodes."
+msgstr ""
+
+#: includes/class-machine.php:232
 msgid "The translation service returned an unusable answer. Try again or choose another service or model."
 msgstr ""
 
-#: includes/class-machine.php:471
+#: includes/class-machine.php:481
 msgid "Too many requests: wait a little and try again."
 msgstr ""
 
-#: includes/class-machine.php:471
+#: includes/class-machine.php:481
 msgid "The quota of your account is used up."
 msgstr ""
 
 #. translators: 1: HTTP status code, 2: message from the service.
-#: includes/class-machine.php:474
+#: includes/class-machine.php:484
 #, php-format
 msgid "The translation service answered with an error (%1$d). %2$s"
 msgstr ""
 
-#: includes/class-machine.php:596
+#: includes/class-machine.php:606
 msgid "Enter the address of your LibreTranslate server."
 msgstr ""
 
-#: includes/class-machine.php:684
+#: includes/class-machine.php:694
 msgid "Enter the address and the model of the service."
 msgstr ""
 
-#: includes/class-machine.php:731
+#: includes/class-machine.php:741
 msgid "AI is not available on this site."
 msgstr ""
 
-#: includes/class-machine.php:742
+#: includes/class-machine.php:752
 msgid "Connect an AI service in Settings > Connectors first."
 msgstr ""
 
@@ -458,22 +466,22 @@ msgstr ""
 msgid "Pages that visitors already see were not changed. The automatic texts wait there as suggestions, sentence by sentence."
 msgstr ""
 
-#: includes/class-rest-api.php:324
+#: includes/class-rest-api.php:325
 msgid "This version no longer exists."
 msgstr ""
 
-#: includes/class-rest-api.php:407
+#: includes/class-rest-api.php:408
 msgid "The default language cannot change while translations exist: your original pages are written in it."
 msgstr ""
 
 #. translators: %s: language code.
-#: includes/class-rest-api.php:418
+#: includes/class-rest-api.php:419
 #, php-format
 msgid "A page of the site already uses the address /%s/. It is hidden by the new language: change the address of that page."
 msgstr ""
 
 #. translators: %s: language name.
-#: includes/class-rest-api.php:425
+#: includes/class-rest-api.php:426
 #, php-format
 msgid "WordPress has no language pack for %s, or it could not be downloaded."
 msgstr ""

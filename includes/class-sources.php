@@ -703,8 +703,8 @@ class Sources {
 						continue;
 					}
 					// Scripts for lazy loading read addresses from attributes with any name. Browsers accept
-					// "https:example.com", and read "\\" as "/".
-					if ( in_array( $name, array( 'src', 'srcset', 'poster', 'data', 'background', 'href', 'xlink:href' ), true ) || preg_match( '~//|\\\\|(?:url|image|image-set)\s*\(~i', $value ) || ( ! in_array( $name, array( 'class', 'id', 'style' ), true ) && preg_match( '~[a-z][a-z0-9+.-]*:\S~i', $value ) ) ) {
+					// "https:example.com", and read "\\" as "/". A colon alone is no address: "Note:read this".
+					if ( in_array( $name, array( 'src', 'srcset', 'poster', 'data', 'background', 'href', 'xlink:href' ), true ) || preg_match( '~//|\\\\|(?:url|image|image-set)\s*\(~i', $value ) || ( ! in_array( $name, array( 'class', 'id', 'style' ), true ) && preg_match( '~(?<![a-z0-9])(?:(?:https?|ftp|blob|file):\S|(?:java|vb)script:|data:\s*(?:[a-z]+/|[;,]))~i', $value ) ) ) {
 						$list[] = $name . '=' . $value;
 					}
 				}
