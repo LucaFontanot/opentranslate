@@ -28,6 +28,8 @@ class Rest_Api {
 	 */
 	public function register() {
 		$object = '/(?P<type>post|term)/(?P<id>\d+)/(?P<lang>[a-z0-9-]+)';
+		$source = '/(?P<type>(?!(?:post|term)/)[a-z0-9_-]{1,20})/(?P<id>\d+)';
+		$other  = $source . '/(?P<lang>[a-z0-9-]+)';
 		$can    = array( $this, 'can_translate' );
 		$admin  = static function () {
 			return current_user_can( 'manage_options' );
@@ -44,6 +46,11 @@ class Rest_Api {
 			array( 'POST', $object . '/machine', 'machine', array( $this, 'can_spend' ) ),
 			array( 'GET', $object . '/history', 'history', $can ),
 			array( 'POST', $object . '/restore', 'restore', $can ),
+			// Content of other plugins. They keep the texts, so there is nothing else to do here.
+			array( 'GET', $source, 'tabs', array( $this, 'can_open' ) ),
+			array( 'GET', $other, 'view', $can ),
+			array( 'POST', $other, 'save', $can ),
+			array( 'POST', $other . '/machine', 'machine', array( $this, 'can_spend' ) ),
 			array( 'GET', '/strings', 'strings', $texts ),
 			array( 'POST', '/strings', 'save_strings', $texts ),
 			array( 'POST', '/strings/machine', 'machine_strings', $texts ),
@@ -66,14 +73,24 @@ class Rest_Api {
 	}
 
 	/**
-	 * Permission on the specific post or term.
+	 * Permission on the specific object.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return bool
 	 */
 	public function can_translate( $request ) {
-		$languages = Plugin::languages();
-		return self::is_plain( $request ) && $languages->get( $request['lang'] ) && $request['lang'] !== $languages->default_code() && Plugin::can_translate( $request['type'], (int) $request['id'] );
+		return self::is_plain( $request ) && Plugin::can_translate( $request['type'], (int) $request['id'] ) && isset( self::targets( $request['type'], (int) $request['id'] )[ $request['lang'] ] );
+	}
+
+	/**
+	 * Languages an object can be translated into.
+	 *
+	 * @param string $type Object type, or key of a source.
+	 * @param int    $id   Object ID.
+	 * @return array[] Keyed by code.
+	 */
+	private static function targets( $type, $id ) {
+		return Plugin::get( 'sources' )->is_source( $type ) ? Plugin::get( 'sources' )->targets( $type, $id ) : Plugin::languages()->secondary();
 	}
 
 	/**
@@ -143,7 +160,8 @@ class Rest_Api {
 	 * @return array|\WP_Error
 	 */
 	public function view( $r ) {
-		return Plugin::get( 'linked' )->view( $r['type'], (int) $r['id'], $r['lang'] );
+		$is_source = Plugin::get( 'sources' )->is_source( $r['type'] );
+		return Plugin::get( $is_source ? 'sources' : 'linked' )->view( $r['type'], (int) $r['id'], $r['lang'] );
 	}
 
 	/**
@@ -153,6 +171,10 @@ class Rest_Api {
 	 * @return array|\WP_Error
 	 */
 	public function save( $r ) {
+		$sources = Plugin::get( 'sources' );
+		if ( $sources->is_source( $r['type'] ) ) {
+			return $sources->save( $r['type'], (int) $r['id'], $r['lang'], (array) $r['rows'] );
+		}
 		return Plugin::get( 'linked' )->save( $r['type'], (int) $r['id'], $r['lang'], $this->limit_status( $r['type'], (int) $r['id'], (array) $r->get_json_params() ) );
 	}
 
@@ -201,6 +223,9 @@ class Rest_Api {
 	 * @return array|\WP_Error
 	 */
 	public function machine_object( $type, $id, $lang, $save ) {
+		if ( Plugin::get( 'sources' )->is_source( $type ) ) {
+			return Plugin::get( 'sources' )->machine( $type, $id, $lang, $save );
+		}
 		$linked = Plugin::get( 'linked' );
 		$view   = $linked->view( $type, $id, $lang );
 		if ( is_wp_error( $view ) ) {

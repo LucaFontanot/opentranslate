@@ -49,6 +49,7 @@ final class Plugin {
 			'languages' => Languages::class,
 			'versions'  => Versions::class,
 			'memory'    => Memory::class,
+			'sources'   => Sources::class,
 			'urls'      => Urls::class,
 			'router'    => Router::class,
 			'links'     => Links::class,
@@ -196,13 +197,13 @@ final class Plugin {
 	/**
 	 * Whether the current user may translate an object.
 	 *
-	 * @param string $type "post" or "term".
+	 * @param string $type "post", "term" or the key of a source.
 	 * @param int    $id   Object ID.
 	 * @return bool
 	 */
 	public static function can_translate( $type, $id ) {
 		if ( 'post' !== $type && 'term' !== $type ) {
-			return false;
+			return self::get( 'sources' )->can( $type, (int) $id );
 		}
 		if ( 'term' === $type ) {
 			$term = get_term( $id );

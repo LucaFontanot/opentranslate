@@ -18,6 +18,10 @@
 	const message = ( error ) => ( error && error.message ) || __( 'Something went wrong. Please try again.', 'opentranslate' );
 	const secondary = cfg.languages.filter( ( l ) => l.code !== cfg.default );
 	const byCode = ( code ) => cfg.languages.find( ( l ) => l.code === code ) || {};
+	// Content of other plugins can be written in any language, and is translated into all the others.
+	const from = cfg.object && cfg.object.external ? cfg.object.from : cfg.default;
+	const targets = cfg.languages.filter( ( l ) => l.code !== from );
+	const tag = ( language ) => ( language.locale || '' ).replace( '_', '-' ) || undefined;
 
 	function useNotice() {
 		const [ notice, setNotice ] = useState( null );
@@ -45,6 +49,17 @@
 	/** Changes typed while a request was running: everything that is not what was sent. */
 	const keepNewer = ( edits, sent ) => Object.fromEntries( Object.entries( edits ).filter( ( [ key, value ] ) => value !== sent[ key ] ) );
 
+	/** What was sent without the sentences that were refused: those stay on screen as unsaved. */
+	const accepted = ( sent, refused ) => Object.fromEntries( Object.entries( sent ).filter( ( [ key ] ) => ! ( key in ( refused || {} ) ) ) );
+
+	/** What to say when the plugin that owns the content refused some sentences. */
+	const refusedText = ( count, saved ) =>
+		[
+			/* translators: %d: number of sentences. */
+			sprintf( _n( '%d sentence was not saved. The reason is next to it.', '%d sentences were not saved. The reason is next to each of them.', count, 'opentranslate' ), count ),
+			saved ? __( 'The others are saved.', 'opentranslate' ) : '',
+		].join( ' ' ).trim();
+
 	/** Translations whose sentence is no longer in the original. They are shown, never dropped. */
 	function Lost( { list, onClose } ) {
 		return (
@@ -60,8 +75,11 @@
 
 	/** Tags, placeholders and shortcodes that a translation has to keep. */
 	function signature( text ) {
-		return ( text.match( /<\/?[a-z][a-z0-9]*|%(?:\d+\$)?[sdf]|\[\/?[a-z][a-z0-9_-]*|\{\{?[a-z_]+\}?\}/gi ) || [] )
-			.map( ( s ) => s.toLowerCase() )
+		// A link such as [our terms](/terms) is no shortcode: its words are translated, its address is not.
+		const links = [];
+		text = text.replace( /\[([^[\]]+)\]\(([^()\s]+)\)/g, ( all, words, address ) => links.push( '](' + address + ')' ) && words );
+		return links.concat( text.match( /<\/?[a-z][a-z0-9]*|%(?:\d+\$)?[sdf]|\[\/?[a-z][a-z0-9_-]*|\{\{?[a-z0-9_]+(?::[a-z0-9_.-]+)?\}?\}/gi ) || [] )
+			.map( ( s ) => ( s[ 0 ] === '{' ? s : s.toLowerCase() ) )
 			.sort()
 			.join( ' ' );
 	}
@@ -73,6 +91,9 @@
 		const [ run, setRun ] = useState( null );
 		const [ notice, setNotice ] = useNotice();
 		const stop = useRef( false );
+		// The languages of the table: it also shows the default one when something is written in another.
+		const columns = cfg.languages.filter( ( l ) => document.querySelector( '.ot-table th[data-lang="' + l.code + '"]' ) );
+		const chipOf = ( row ) => row.querySelector( '.ot-chip[data-lang="' + lang + '"]' );
 		useEffect( () => {
 			const all = document.getElementById( 'ot-all' );
 			const toggle = () => document.querySelectorAll( '.ot-pick' ).forEach( ( box ) => ( box.checked = all.checked ) );
@@ -80,7 +101,7 @@
 			return () => all.removeEventListener( 'change', toggle );
 		}, [] );
 		const start = async () => {
-			const rows = [ ...document.querySelectorAll( '.ot-pick:checked' ) ].map( ( box ) => box.closest( 'tr' ) );
+			const rows = [ ...document.querySelectorAll( '.ot-pick:checked' ) ].map( ( box ) => box.closest( 'tr' ) ).filter( chipOf );
 			if ( ! rows.length ) {
 				setNotice( __( 'Select at least one item.', 'opentranslate' ), 'warning' );
 				return;
@@ -88,31 +109,36 @@
 			setNotice( '' );
 			stop.current = false;
 			let done = 0;
+			let refused = 0;
 			let warning = '';
 			for ( const row of rows ) {
 				if ( stop.current ) {
 					break;
 				}
-				setRun( { done, total: rows.length } );
+				setRun( { done: done + refused, total: rows.length } );
 				const path = '/' + row.dataset.type + '/' + row.dataset.id;
 				try {
 					const result = await api( path + '/' + lang + '/machine', { save: true } );
 					warning = result.warning || warning;
 					const tab = ( await api( path ) ).find( ( t ) => t.code === lang );
-					const chip = row.querySelector( '.ot-chip[data-lang="' + lang + '"]' );
+					const chip = chipOf( row );
 					chip.className = 'ot-chip is-' + tab.state;
 					chip.textContent = tab.label;
-					done++;
+					if ( result.saved === 0 && Object.keys( result.refused ).length ) {
+						refused++;
+					} else {
+						done++;
+					}
 				} catch ( error ) {
 					setNotice( message( error ), 'error' );
 					break;
 				}
 			}
 			setRun( null );
-			if ( done ) {
+			if ( done || refused ) {
 				/* translators: %d: number of items. */
 				const text = sprintf( _n( '%d item translated.', '%d items translated.', done, 'opentranslate' ), done );
-				if ( done === rows.length ) {
+				if ( done + refused === rows.length ) {
 					setNotice( warning ? text + ' ' + warning : text, warning ? 'warning' : 'success' );
 				}
 			}
@@ -130,7 +156,7 @@
 					hideLabelFromVision: true,
 					value: lang,
 					disabled: !! run,
-					options: secondary.map( ( l ) => ( { value: l.code, label: l.name } ) ),
+					options: columns.map( ( l ) => ( { value: l.code, label: l.name } ) ),
 					onChange: setLang,
 				} ),
 				h( Button, { variant: 'secondary', disabled: !! run, onClick: start }, __( 'Translate selected automatically', 'opentranslate' ) ),
@@ -154,16 +180,16 @@
 		return key.indexOf( 'meta:' ) === 0 ? key.slice( 5 ).replace( /[_-]+/g, ' ' ).trim() : '';
 	};
 
-	function Row( { row, value, dir, lang, type, onChange, onNext } ) {
+	function Row( { row, value, refused, dir, lang, type, onChange, onNext } ) {
 		const text = value.target;
 		const broken = text !== '' && signature( text ) !== signature( row.source );
-		const state = broken || value.stale ? 'is-warning' : text === '' ? '' : value.machine ? 'is-machine' : 'is-done';
-		const label = fieldName( row.key, type );
+		const state = refused || broken || value.stale ? 'is-warning' : text === '' ? '' : value.machine ? 'is-machine' : 'is-done';
+		const label = row.label === undefined ? fieldName( row.key, type ) : row.label;
 		return h(
 			'div',
 			{ className: 'ot-row ' + state },
 			label && h( 'div', { className: 'ot-row-label' }, label ),
-			h( 'div', { className: 'ot-source', lang: byCode( cfg.default ).locale.replace( '_', '-' ) }, row.source ),
+			h( 'div', { className: 'ot-source', lang: tag( byCode( from ) ) }, row.source ),
 			h( 'textarea', {
 				className: 'ot-target',
 				rows: Math.min( 8, Math.ceil( row.source.length / 70 ) ),
@@ -186,6 +212,7 @@
 			h(
 				'div',
 				{ className: 'ot-row-tools' },
+				refused && h( 'span', { className: 'ot-error', role: 'alert' }, __( 'Not saved.', 'opentranslate' ) + ' ' + refused ),
 				broken && h( 'span', { className: 'ot-error' }, __( 'Tags or placeholders differ from the original.', 'opentranslate' ) ),
 				value.stale && h( 'span', { className: 'ot-error' }, __( 'The original changed after this was translated.', 'opentranslate' ) ),
 				value.stale && h( Button, { variant: 'link', onClick: () => onChange( row.key, text, false ) }, __( 'Still correct', 'opentranslate' ) ),
@@ -224,7 +251,7 @@
 			h(
 				'div',
 				{ className: 'ot-head' },
-				h( 'div', null, h( 'a', { href: cfg.urls.overview }, __( 'All content', 'opentranslate' ) ), h( 'h1', null, object.title || __( '(no title)', 'opentranslate' ) ) ),
+				h( 'div', null, h( 'a', { href: object.listUrl || cfg.urls.overview }, __( 'All content', 'opentranslate' ) ), h( 'h1', null, object.title || __( '(no title)', 'opentranslate' ) ) ),
 				h(
 					'div',
 					{ className: 'ot-actions' },
@@ -259,11 +286,12 @@
 		const [ busy, setBusy ] = useState( true );
 		const [ , redraw ] = useState();
 		const [ lost, setLost ] = useState( [] );
+		const [ refused, setRefused ] = useState( {} );
 		const [ notice, setNotice ] = useNotice();
 		const dirty = Object.keys( edits ).length > 0;
 		useLeaveWarning( dirty );
 		useEffect( () => {
-			Promise.all( secondary.map( ( l ) => api( base + l.code ) ) )
+			Promise.all( targets.map( ( l ) => api( base + l.code ) ) )
 				.then( ( list ) => setViews( Object.fromEntries( list.map( ( view ) => [ view.lang, view ] ) ) ) )
 				.catch( ( error ) => setNotice( message( error ), 'error' ) )
 				.finally( () => setBusy( false ) );
@@ -271,6 +299,9 @@
 		const save = async () => {
 			setBusy( true );
 			setNotice( '' );
+			let bad = 0;
+			let good = 0;
+			let gone = 0;
 			// Languages are saved one by one: what fails stays on screen, unsaved.
 			for ( const code of Object.keys( edits ) ) {
 				try {
@@ -282,9 +313,13 @@
 						setLost( ( old ) => [ ...old, ...view.rejected.map( ( key ) => ( { source: source[ key ], target: sent[ key ] } ) ) ] );
 					}
 					setViews( ( old ) => ( { ...old, [ code ]: view } ) );
+					setRefused( ( old ) => ( { ...old, [ code ]: view.refused || {} } ) );
+					bad += Object.keys( view.refused || {} ).length;
+					good += view.saved === undefined ? 1 : view.saved;
+					gone += view.rejected.length;
 					setEdits( ( old ) => {
 						const { [ code ]: mine = {}, ...rest } = old;
-						const newer = keepNewer( mine, sent );
+						const newer = keepNewer( mine, accepted( sent, view.refused ) );
 						return Object.keys( newer ).length ? { ...rest, [ code ]: newer } : rest;
 					} );
 				} catch ( error ) {
@@ -293,7 +328,11 @@
 					return;
 				}
 			}
-			setNotice( __( 'Saved.', 'opentranslate' ) );
+			if ( bad ) {
+				setNotice( refusedText( bad, good ), 'error' );
+			} else if ( good || ! gone ) {
+				setNotice( __( 'Saved.', 'opentranslate' ) );
+			}
 			setBusy( false );
 			refreshTabs( redraw );
 		};
@@ -301,12 +340,12 @@
 			return h( Fragment, null, h( Header ), notice, busy && h( Spinner ) );
 		}
 		const rows = new Map();
-		secondary.forEach( ( l ) => views[ l.code ].rows.forEach( ( row ) => {
-			const item = rows.get( row.key ) || { key: row.key, source: row.source, cells: {} };
+		targets.forEach( ( l ) => views[ l.code ].rows.forEach( ( row ) => {
+			const item = rows.get( row.key ) || { key: row.key, label: row.label === undefined ? fieldName( row.key, object.type ) : row.label, source: row.source, cells: {} };
 			item.cells[ l.code ] = row;
 			rows.set( row.key, item );
 		} ) );
-		const free = secondary.filter( ( l ) => views[ l.code ].mode === 'free' ).map( ( l ) => l.name );
+		const free = targets.filter( ( l ) => views[ l.code ].mode === 'free' ).map( ( l ) => l.name );
 		return h(
 			Fragment,
 			null,
@@ -323,24 +362,25 @@
 			h(
 				'div',
 				{ className: 'ot-bar' },
-				h( 'span', null, __( 'New translations start as drafts. Show them to visitors from the tab of each language.', 'opentranslate' ) ),
+				! object.external && h( 'span', null, __( 'New translations start as drafts. Show them to visitors from the tab of each language.', 'opentranslate' ) ),
 				h( 'div', { className: 'is-right' }, h( Button, { variant: 'primary', isBusy: busy, disabled: busy || ! dirty, onClick: save }, __( 'Save', 'opentranslate' ) ) )
 			),
 			[ ...rows.values() ].map( ( item ) =>
 				h(
 					'div',
 					{ key: item.key, className: 'ot-row' },
-					fieldName( item.key, object.type ) && h( 'div', { className: 'ot-row-label' }, fieldName( item.key, object.type ) ),
+					item.label && h( 'div', { className: 'ot-row-label' }, item.label ),
 					h( 'div', { className: 'ot-source' }, item.source ),
 					h(
 						'div',
 						{ className: 'ot-cells' },
-						secondary
+						targets
 							.filter( ( l ) => item.cells[ l.code ] )
 							.map( ( l ) => {
 								const own = ( edits[ l.code ] || {} )[ item.key ];
 								const text = own === undefined ? item.cells[ l.code ].target : own;
 								const id = 'ot-' + l.code + '-' + item.key;
+								const reason = ( refused[ l.code ] || {} )[ item.key ];
 								return h(
 									'div',
 									{ key: l.code, className: 'ot-cell' },
@@ -355,8 +395,10 @@
 										onChange: ( event ) => {
 											const value = event.target.value;
 											setEdits( ( old ) => ( { ...old, [ l.code ]: { ...old[ l.code ], [ item.key ]: value } } ) );
+											setRefused( ( old ) => ( { ...old, [ l.code ]: { ...old[ l.code ], [ item.key ]: '' } } ) );
 										},
 									} ),
+									reason && h( 'small', { className: 'ot-error', role: 'alert' }, __( 'Not saved.', 'opentranslate' ) + ' ' + reason ),
 									own === undefined && item.cells[ l.code ].stale && h( 'small', { className: 'ot-error' }, __( 'The original changed after this was translated.', 'opentranslate' ) ),
 									text !== '' && signature( text ) !== signature( item.source ) && h( 'small', { className: 'ot-error' }, __( 'Tags or placeholders differ from the original.', 'opentranslate' ) )
 								);
@@ -379,6 +421,7 @@
 		const [ shown, setShown ] = useState( null );
 		const [ history, setHistory ] = useState( null );
 		const [ lost, setLost ] = useState( [] );
+		const [ refused, setRefused ] = useState( {} );
 		const [ notice, setNotice ] = useNotice();
 		const dirty = Object.keys( edits ).length > 0 || slug !== null;
 		useLeaveWarning( dirty );
@@ -386,7 +429,8 @@
 		// What was typed after a request left stays on screen as unsaved.
 		const open = ( data, sent = edits, sentSlug = slug ) => {
 			setView( data );
-			setEdits( ( old ) => keepNewer( old, sent ) );
+			setEdits( ( old ) => keepNewer( old, accepted( sent, data.refused ) ) );
+			setRefused( data.refused || {} );
 			setSlug( ( old ) => ( old === sentSlug ? null : old ) );
 			setHistory( null );
 			if ( data.rejected && data.rejected.length ) {
@@ -399,7 +443,9 @@
 			setNotice( '' );
 			return promise
 				.then( ( data ) => {
-					if ( text ) {
+					if ( data && data.refused && Object.keys( data.refused ).length ) {
+						setNotice( refusedText( Object.keys( data.refused ).length, data.saved ), 'error' );
+					} else if ( text && ! ( data && data.saved === 0 && data.rejected.length ) ) {
 						setNotice( text );
 					}
 					return data;
@@ -412,13 +458,19 @@
 		}, [] );
 
 		const valueOf = useCallback( ( row ) => edits[ row.key ] || { target: row.target, machine: row.machine, stale: row.stale }, [ edits ] );
-		const change = ( key, target, machine ) => setEdits( ( old ) => ( { ...old, [ key ]: { target, machine } } ) );
+		const change = ( key, target, machine ) => {
+			setEdits( ( old ) => ( { ...old, [ key ]: { target, machine } } ) );
+			setRefused( ( old ) => ( { ...old, [ key ]: '' } ) );
+		};
 		const payload = ( extra ) => ( {
 			rows: Object.keys( edits ).map( ( key ) => ( { key, source: ( view.rows.find( ( row ) => row.key === key ) || {} ).source, ...edits[ key ] } ) ),
 			...( slug !== null ? { slug } : {} ),
 			...extra,
 		} );
-		const save = ( extra, text ) => act( 'save', api( path, payload( extra ) ).then( ( data ) => open( data ) ), text || __( 'Saved.', 'opentranslate' ) );
+		const save = ( extra, text ) => act( 'save', api( path, payload( extra ) ).then( ( data ) => {
+			open( data );
+			return data;
+		} ), text || __( 'Saved.', 'opentranslate' ) );
 		const latest = useRef();
 		latest.current = () => dirty && ! busy && save();
 		useEffect( () => {
@@ -554,10 +606,11 @@
 					h( 'input', { id: 'ot-slug', type: 'text', value: slug === null ? view.slug.target : slug, placeholder: view.slug.source, onChange: ( event ) => setSlug( event.target.value ) } )
 				),
 			rows.map( ( row ) =>
-				h( Row, { key: row.key, row, value: valueOf( row ), type: object.type, dir: language.rtl ? 'rtl' : 'ltr', lang: language.locale.replace( '_', '-' ), onChange: change, onNext: next } )
+				h( Row, { key: row.key, row, value: valueOf( row ), refused: refused[ row.key ], type: object.type, dir: language.rtl ? 'rtl' : 'ltr', lang: language.locale.replace( '_', '-' ), onChange: change, onNext: next } )
 			),
 			h( 'p', { className: 'description' }, __( 'Keep tags such as <strong> and placeholders such as %s. Ctrl+Enter goes to the next empty sentence, Ctrl+S saves.', 'opentranslate' ) ),
 			view.exists &&
+				! object.external &&
 				h(
 					'div',
 					{ className: 'ot-actions' },

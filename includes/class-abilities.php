@@ -54,13 +54,13 @@ class Abilities {
 			'id'          => array(
 				'type'        => 'integer',
 				'minimum'     => 1,
-				'description' => 'ID of the post, page, product or term. It is the same in every language.',
+				'description' => 'ID of the post, page, product, term or other object. It is the same in every language.',
 			),
 			'object_type' => array(
 				'type'        => 'string',
-				'enum'        => array( 'post', 'term' ),
+				'pattern'     => '^[a-z0-9_-]{1,20}$',
 				'default'     => 'post',
-				'description' => '"post" for posts, pages, products and any post type; "term" for categories, tags and any taxonomy.',
+				'description' => '"post" for posts, pages, products and any post type; "term" for categories, tags and any taxonomy. Content of other plugins, such as forms, has a type of its own: opentranslate/find-content returns it.',
 			),
 		);
 		$language  = array(
@@ -77,12 +77,12 @@ class Abilities {
 			),
 			'find-content'       => array(
 				'label'       => __( 'Find content', 'opentranslate' ),
-				'description' => 'Finds posts, pages, products or terms with the state of each translation: missing, pending (new or changed text to translate), draft or done. Give "todo" to list only what still needs work in one language. 30 results for each page.',
+				'description' => 'Finds posts, pages, products, terms or content of other plugins with the state of each translation: missing, pending (new or changed text to translate), draft or done. Give "todo" to list only what still needs work in one language. 30 results for each page.',
 				'properties'  => array(
 					'name'   => array(
 						'type'        => 'string',
 						'default'     => 'page',
-						'description' => 'Post type or taxonomy, for example page, post, product, category.',
+						'description' => 'Post type or taxonomy, for example page, post, product, category, or a type of another plugin. A wrong name is answered with the list of the right ones.',
 					),
 					'search' => array(
 						'type'        => 'string',
@@ -107,7 +107,7 @@ class Abilities {
 			),
 			'save-content'       => array(
 				'label'       => __( 'Write content in a language', 'opentranslate' ),
-				'description' => 'Changes one object in one language only. To change a page in all languages: save the original in the default language, then call this once for each other language with the sentences that opentranslate/get-content returns as not translated. For translations prefer "sentences": blocks, links and layout are kept. Send "content" only to give a language a different page. Keep inline HTML tags of the source in the target. A new translation is a draft until status is "publish". Left out fields do not change.',
+				'description' => 'Changes one object in one language only. To change a page in all languages: save the original in the default language, then call this once for each other language with the sentences that opentranslate/get-content returns as not translated. For translations prefer "sentences": blocks, links and layout are kept. Send "content" only to give a language a different page. Keep inline HTML tags of the source in the target. A new translation is a draft until status is "publish". Left out fields do not change. Content of other plugins takes only "sentences" and "source_hash", has no draft, and its original is changed in its plugin.',
 				'properties'  => $object + array(
 					'language'    => $language,
 					'title'       => $text,
@@ -237,7 +237,7 @@ class Abilities {
 	 * @return string
 	 */
 	private static function type( array $input ) {
-		return 'term' === ( $input['object_type'] ?? '' ) ? 'term' : 'post';
+		return is_string( $input['object_type'] ?? null ) ? $input['object_type'] : 'post';
 	}
 
 	/**
@@ -261,7 +261,13 @@ class Abilities {
 		$todo    = $input['todo'] ?? '';
 		$is_term = in_array( $name, Plugin::taxonomies(), true );
 		if ( ! $is_term && ! in_array( $name, Plugin::post_types(), true ) ) {
-			return new \WP_Error( 'opentranslate_invalid', 'This cannot be translated: ' . $name . '. Use one of: ' . implode( ', ', array_merge( Plugin::post_types(), Plugin::taxonomies() ) ) );
+			$sources = Plugin::get( 'sources' );
+			if ( $sources->is_source( $name ) && ( '' === $todo || Plugin::languages()->get( $todo ) ) ) {
+				return $this->find_items( $name, $todo, (string) ( $input['search'] ?? '' ), max( 1, (int) ( $input['page'] ?? 1 ) ) );
+			}
+			if ( ! $sources->is_source( $name ) ) {
+				return new \WP_Error( 'opentranslate_invalid', 'This cannot be translated: ' . $name . '. Use one of: ' . implode( ', ', array_merge( Plugin::post_types(), Plugin::taxonomies(), array_keys( $sources->all() ) ) ) );
+			}
 		}
 		if ( '' !== $todo && ! isset( Plugin::languages()->secondary()[ $todo ] ) ) {
 			return new \WP_Error( 'opentranslate_language', __( 'This is not one of the languages to translate into.', 'opentranslate' ) );
@@ -290,6 +296,37 @@ class Abilities {
 	}
 
 	/**
+	 * Content of another plugin with the state of its translations.
+	 *
+	 * @param string $key    Source.
+	 * @param string $todo   Language code or empty.
+	 * @param string $search Search.
+	 * @param int    $page   Page.
+	 * @return array|\WP_Error
+	 */
+	private function find_items( $key, $todo, $search, $page ) {
+		$found = Plugin::get( 'sources' )->find( $key, $todo, $search, $page );
+		if ( is_wp_error( $found ) ) {
+			return $found;
+		}
+		$items = array();
+		foreach ( $found['items'] as $item ) {
+			$items[] = array(
+				'id'           => $item['id'],
+				'object_type'  => $key,
+				'title'        => $item['title'],
+				'language'     => $item['language'],
+				'translations' => (object) API::item_status( $item ),
+			);
+		}
+		return array(
+			'items' => $items,
+			'total' => $found['total'],
+			'pages' => (int) ceil( $found['total'] / Sources::PER_PAGE ),
+		);
+	}
+
+	/**
 	 * One object in one language.
 	 *
 	 * @param array $input Input.
@@ -303,8 +340,10 @@ class Abilities {
 		if ( ! $original ) {
 			return new \WP_Error( 'opentranslate_missing', __( 'The original could not be found.', 'opentranslate' ) );
 		}
-		if ( API::get_default_language() === $lang ) {
-			$original['meta'] = (object) $original['meta'];
+		if ( ( $original['language'] ?? API::get_default_language() ) === $lang ) {
+			foreach ( array_intersect( array( 'meta', 'texts' ), array_keys( $original ) ) as $field ) {
+				$original[ $field ] = (object) $original[ $field ];
+			}
 			return array(
 				'language'     => $lang,
 				'url'          => API::get_url( $id, $lang, $type ),
@@ -339,7 +378,11 @@ class Abilities {
 		if ( ! array_diff_key( $fields, array( 'source_hash' => 1 ) ) ) {
 			return new \WP_Error( 'opentranslate_invalid', 'Nothing to save: send at least one field.' );
 		}
-		if ( API::get_default_language() === $lang ) {
+		if ( Plugin::get( 'sources' )->is_source( $type ) ) {
+			if ( Plugin::get( 'sources' )->language( $type, $id ) === $lang ) {
+				return new \WP_Error( 'opentranslate_unsupported', 'This is the language of the original. Change it in the plugin it belongs to.' );
+			}
+		} elseif ( API::get_default_language() === $lang ) {
 			return $this->save_original( $type, $id, $fields );
 		}
 		$saved = API::save_translation( $id, $lang, $fields + array( 'machine' => true ), $type );
@@ -421,14 +464,14 @@ class Abilities {
 	}
 
 	/**
-	 * A translation whose custom fields stay an object in JSON, even when there are none.
+	 * A translation whose lists by key stay an object in JSON, even when they are empty.
 	 *
 	 * @param array|null $translation Translation.
 	 * @return array|null
 	 */
 	private static function plain( $translation ) {
-		if ( $translation ) {
-			$translation['meta'] = (object) $translation['meta'];
+		foreach ( array_intersect( array( 'meta', 'texts' ), array_keys( (array) $translation ) ) as $field ) {
+			$translation[ $field ] = (object) $translation[ $field ];
 		}
 		return $translation;
 	}

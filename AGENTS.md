@@ -35,6 +35,8 @@ Design and reasons: `docs/DESIGN.md`. User documentation: `readme.txt`, and `REA
 - Nothing translated may enter a cache that languages share. Object caches are persistent on many sites: see the cache filters in `Compat\Woocommerce` and `Frontend::filter_calendar()`.
 - `API` is public: do not rename or remove its methods, fields or error codes. Inside the plugin, use the modules.
 - A REST request that names a language (`?lang=`) never changes the original.
+- Texts of a source stay in the plugin that owns them; only the memory keeps a copy of the pairs. Every call to its callbacks goes through `Sources::call()`, which turns exceptions into errors, and what comes back is checked and filtered. Nothing in the code names a plugin that registers sources, and posts and terms never ask for them.
+- The memory never mixes languages: rows from the default language have the plain hash of the sentence, rows from another one a hash with its code (`Memory::key()`). Always pass `$from` when the original can be in another language.
 - No runtime dependency, no JavaScript build step, no paid tier.
 
 ## 3. Map
@@ -52,7 +54,8 @@ includes/
   class-versions.php    storage of versions, translated meta, history (10 copies), object cache
   class-linked.php      Segments view: read, save, compile from segments, refresh when the original changes
   class-segmenter.php   splits and rebuilds HTML, blocks and JSON; compares structures
-  class-memory.php      translation memory
+  class-memory.php      translation memory, also between languages that are not the default one
+  class-sources.php     content of other plugins: registry, callbacks, overview, Segments view
   class-editing.php     Page view: diverts reads and writes of the native editors, previews
   class-frontend.php    swaps posts, terms, meta, menus, links and search for visitors
   class-strings.php     site texts: gettext, menus, options, widgets, block templates; scan
@@ -72,7 +75,7 @@ includes/
   import/               class-base.php and one class for each source plugin
 assets/                 plain JS and CSS, flags in svg/ (flag-icons, MIT)
 languages/              opentranslate.pot
-tests/                  run.php and cases/ (the MCP part of api.php needs the MCP Adapter plugin)
+tests/                  run.php, cases/ (the MCP part of api.php needs the MCP Adapter plugin), samples/source.php (a plugin with a source)
 bin/                    test-env.sh, build.sh, check-release.sh (tag, version and changelog agree)
 .github/workflows/      ci.yml (checks), release.yml (tag v1.2.3: checks, GitHub release, WordPress.org)
 .wordpress-org/         icon, banner and screenshots for the assets/ folder of the WordPress.org SVN
@@ -89,7 +92,7 @@ Tables, created in `Install::upgrade()`. Raise `OPENTRANSLATE_DB_VERSION` when t
 | `versions` | object and language: `status` (`draft`, `publish`), `mode` (`linked`, `free`), text, slug, `segments` (JSON), `source_hash`, `pending` |
 | `meta` | translated custom field |
 | `history` | earlier copy of a version |
-| `memory` | translated sentence and language; `machine` marks automatic ones |
+| `memory` | translated sentence and language; `machine` marks automatic ones; `hash` tells the language of the original |
 | `strings`, `string_translations` | site text, and its translation |
 
 - `linked`: content is generated from the original plus the segment map. `pending` counts the sentences left to do and the fields whose original changed.
@@ -112,6 +115,8 @@ Object cache group: `opentranslate`. Call `Versions::clean()` after writing outs
 **API and abilities.** `API::save_translation()` checks everything first, then uses `Linked::save_page()` for a whole content, as the editors do, and `Linked::save()` for the rest. `Abilities` calls `API`, and writes the original with the functions of WordPress when the language is the default one.
 
 **Segments view.** `GET` and `POST opentranslate/v1/{post|term}/{id}/{lang}` through `Linked::view()` and `Linked::save()`. Sentences that are no longer in the original come back in `rejected`. Fields are stored with the hash of the `source` that was on screen, so they show as changed when the original moved on. When the original is saved, `Linked::refresh()` rebuilds its linked versions.
+
+**Content of other plugins.** `API::register_source()` in the action `opentranslate_register_sources`, which `Sources::all()` fires the first time it is asked after `init`. The overview (`kind=source:key`), the REST routes, `API` and `Abilities` call `Sources` in place of `Linked` when the type is a source. Its originals can be in any language, so targets are `Sources::targets()`, not `Languages::secondary()`. `Sources::save()` compares each original with the one that was on screen before it calls the plugin. The plugin can refuse single texts (`paths` in the data of its error): the others are saved by a second call, and `refused` carries the reasons to the screen. States are known to the plugin only: progress and the to do list look at up to 500 items. Which texts are not reviewed is read from the memory.
 
 **Coming from WP OpenTranslate.** `Migration::start()` runs on activation, only on a site with nothing translated yet. It turns the earlier plugin off and leaves its state in `opentranslate_migration`. A scheduled event or the list of plugins continues the import, twice: the second pass must write nothing. Only a person who may delete plugins triggers the removal, on a screen. `uninstall.php` of the earlier plugin is deleted before the rest, because it drops the tables with the translations. Links and repositories are never deleted.
 
@@ -141,4 +146,4 @@ docker compose -f docker-compose.test.yml exec -T cli cat /tmp/opentranslate.pot
 
 `docker-compose.yml` is a different thing: the owner's own site, with real data in `wp/` and in a Docker volume. It serves port 80 and mounts this repository as `wp-content/plugins/wp-opentranslate`. Never run tests there, and do not edit the file, reset the site or delete its data unless asked. The main file of the plugin changed its name, so the plugin must be activated again on that site.
 
-<!-- last-verified: 2026-12-27, reason: migration from WP OpenTranslate, README for users -->
+<!-- last-verified: 2026-12-30, reason: content of other plugins (Sources), memory between languages -->

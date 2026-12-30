@@ -21,6 +21,13 @@ if ( empty( $_SERVER["HTTP_X_OT_COUNT"] ) ) { return; }
 define( "SAVEQUERIES", true );
 add_action( "shutdown", function () { global $wpdb; $n = array(); foreach ( $wpdb->queries as $q ) { if ( false !== strpos( $q[0], "opentranslate" ) || false !== strpos( $q[2], "OpenTranslate" ) ) { $n[] = preg_replace( "/\s+/", " ", substr( $q[0], 0, 110 ) ) . " <- " . substr( $q[2], -110 ); } } echo "<!--ot:" . base64_encode( wp_json_encode( $n ) ) . "-->"; }, 999 );' );
 register_shutdown_function( static function () use ( $spy ) { @unlink( $spy ); } );
+// A source with as many objects as there are posts.
+$mu = WPMU_PLUGIN_DIR . '/ot-sample.php';
+file_put_contents( $mu, "<?php require WP_PLUGIN_DIR . '/opentranslate/tests/samples/source.php';" );
+register_shutdown_function( static function () use ( $mu ) { @unlink( $mu ); array_map( 'delete_option', array( 'ot_sample', 'ot_sample_save', 'ot_sample_fault' ) ); } );
+// The switches of the sample load with the other options: what is counted is the work of OpenTranslate.
+add_option( 'ot_sample_save', '', '', true );
+add_option( 'ot_sample_fault', '', '', true );
 sleep( 3 ); // OPcache looks at files every two seconds.
 $cookie  = LOGGED_IN_COOKIE . '=' . wp_generate_auth_cookie( 1, time() + 600, 'logged_in' ) . '; ' . AUTH_COOKIE . '=' . wp_generate_auth_cookie( 1, time() + 600, 'auth' );
 $queries = static function ( $path, $admin = false ) use ( $cookie ) {
@@ -53,6 +60,9 @@ $grow = static function ( $n ) use ( &$posts, &$terms, &$links, $u, $cat, $v ) {
 		}
 		array_push( $posts, $above, $page, $post );
 	}
+	$items = array();
+	for ( $i = 1; $i <= count( $posts ); $i++ ) { $items[ $i ] = array( 'title' => "Item $u $i", 'lang' => $i % 2 ? 'en' : 'it', 'texts' => array_fill( 0, $i, array( 'text' => "Text $u $i", 'label' => '', 'html' => false ) ) ); }
+	update_option( 'ot_sample', $items, false );
 };
 $path  = static function ( $id, $lang ) { return wp_parse_url( Plugin::languages()->in( $lang, static function () use ( $id ) { return get_permalink( $id ); } ), PHP_URL_PATH ); };
 $pages = static function () use ( $queries, $u, $cat, $path, &$posts ) {
@@ -63,6 +73,8 @@ $pages = static function () use ( $queries, $u, $cat, $path, &$posts ) {
 		'terms'     => $queries( "/wp-admin/edit-tags.php?taxonomy=category&s=$u", true ),
 		'posts'     => $queries( "/wp-admin/edit.php?s=$u", true ),
 		'overview'  => $queries( "/wp-admin/admin.php?page=opentranslate&kind=post:post&s=$u", true ),
+		'source'    => $queries( '/wp-admin/admin.php?page=opentranslate&kind=source:sample&todo=de', true ),
+		'editor'    => $queries( '/wp-admin/admin.php?page=opentranslate&object=sample&id=' . ( count( $posts ) - 1 ) . '&lang=de', true ),
 	);
 };
 $grow( 3 );
@@ -78,6 +90,8 @@ $limit( 13, $many['REST list'], 'REST list' );
 $limit( 2, $many['terms'], 'list of terms' );
 $limit( 2, $many['posts'], 'list of posts' );
 $limit( 8, $many['overview'], 'overview' );
+$limit( 4, $many['source'], 'overview of a source' );
+$limit( 4, $many['editor'], 'editor of a source' );
 $limit( 2, $queries( $path( $posts[11], 'en' ) ), 'post in the default language' );
 $limit( 2, $queries( "/category/speed-$u/" ), 'archive in the default language' );
 $limit( 1, $queries( '/wp-admin/index.php', true ), 'dashboard' );
@@ -100,6 +114,9 @@ OT_Test::same( array( 'object_type', 'object_id', 'lang' ), $have( 'versions' )[
 OT_Test::same( array( 'object_type', 'object_id', 'lang', 'status', 'pending' ), $have( 'versions' )['state'], 'index of the states' );
 OT_Test::same( array( 'object_type', 'object_id', 'lang', 'meta_key' ), $have( 'meta' )['object_meta'], 'index of the fields' );
 OT_Test::same( array( 'lang', 'hash' ), $have( 'memory' )['lang_hash'], 'index of the memory' );
+$asked = get_num_queries();
+Plugin::get( 'memory' )->find( 'it', array_map( 'strval', range( 1, 400 ) ), 'de' );
+OT_Test::same( 1, get_num_queries() - $asked, 'the memory is asked once for an object, from any language' );
 OT_Test::ok( ! isset( $v->get( 'post', $posts[2], 'it' )->segments ) && isset( $v->whole( 'post', $posts[2], 'it' )->segments ), 'pages do not load the segment map' );
 $find = new OpenTranslate\Admin();
 OT_Test::same( array( 0, 10, '' ), array( $find->find_posts( 'post', 'it', "Post $u", 1 )['total'], $find->find_posts( 'post', 'de', "Post $u", 1 )['total'], $wpdb->last_error ), 'what is left to do in each language' );
@@ -127,6 +144,8 @@ OT_Test::same( "Fast $u", $see(), 'and a removed text goes away' );
 $strings->store();
 
 @unlink( $spy );
+@unlink( $mu );
+delete_option( 'ot_sample' );
 foreach ( $posts as $id ) { wp_delete_post( $id, true ); }
 foreach ( array_merge( $terms, array( $cat ) ) as $id ) { wp_delete_term( $id, 'category' ); }
 $wpdb->delete( Install::table( 'strings' ), array( 'id' => $sid ) );

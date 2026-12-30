@@ -44,8 +44,60 @@ if ( class_exists( API::class ) ) {
 | `delete_translation( $id, $lang, $type )` | Deletes a translation |
 | `machine_translate( $id, $lang, $type )` | Fills what is missing with the configured service |
 | `as_system( $callback )` | Skips the check of the current user, for scheduled tasks |
+| `register_source( $key, $args )` | Makes the objects of a plugin translatable. See below |
+| `translate_texts( $lang, $texts, $from = '' )` | Translates any texts with the memory and the configured service. Same keys in the answer; what could not be translated is missing |
+| `find_translations( $lang, $texts, $from = '' )` | Looks in the memory only. Same keys, for the texts it knows: `text`, and `machine` (not reviewed by a person) |
+| `remember( $lang, $pairs, $from = '', $machine = false )` | Teaches the memory a list of `source` and `target` |
 
-`$type` is `post` (the default, for every post type) or `term`. The original is the post itself: change it with `wp_update_post()`, which always writes the default language, whatever the current one is. Linked translations follow it at once, and new sentences wait to be translated. Methods that write check the current user. Methods that read do not, like `get_post()`. All fields are described in [class-api.php](../includes/class-api.php).
+The last three work between any two languages of the site. `$from` is the language of the texts, and the default language when it is empty. Pairs of different languages never mix. `translate_texts()` and `find_translations()` only return translations with the same tags, attributes and placeholders as the text. `translate_texts()` and `remember()` need the capability `opentranslate_translate`.
+
+`$type` is `post` (the default, for every post type), `term`, or the key of a source. The original is the post itself: change it with `wp_update_post()`, which always writes the default language, whatever the current one is. Linked translations follow it at once, and new sentences wait to be translated. Methods that write check the current user. Methods that read do not, like `get_post()`. All fields are described in [class-api.php](../includes/class-api.php).
+
+## Content of your plugin
+
+A plugin that keeps texts outside of posts and terms, such as forms or tables, can register them as a source. They then appear in **Translations** with their state, search and pages, and open sentence by sentence, with machine translation and the memory. The texts stay in your plugin: OpenTranslate asks for them and hands the translations over.
+
+```php
+add_action( 'opentranslate_register_sources', function () {
+	OpenTranslate\API::register_source( 'my-tables', array(
+		'label'    => __( 'Tables', 'my-plugin' ),
+		'singular' => __( 'Table', 'my-plugin' ),
+		'items'    => 'my_items',    // ( array $query ): array{ items, total }
+		'texts'    => 'my_texts',    // ( int $id ): array of path => { text, label, html }
+		'language' => 'my_language', // ( int $id ): string
+		'get'      => 'my_get',      // ( int $id, string $lang ): array of path => { text, pending }
+		'save'     => 'my_save',     // ( int $id, string $lang, array $texts, array $sources ): true|WP_Error
+		'can'      => 'my_can',      // ( int $id ): bool
+	) );
+} );
+```
+
+The action fires once, when somebody needs the sources: in the admin screens, in REST requests and in the tools for assistants, always after `init`. Visits never fire it. The key has 1 to 20 characters among `a-z`, `0-9`, `_` and `-`, and is not `post`, `term` or the name of a post type or taxonomy. Languages are codes of the site, such as `it`, not locales.
+
+| Callback | Notes |
+|---|---|
+| `items` | `$query` has `search`, `page`, `per_page` (up to 100) and `ids`, which asks for these objects only when it is not empty. An item has `id`, `title`, `edit_url`, `language` (code of its original) and `status`, by language code: `missing` (nothing is translated), `pending` (something is left, or its original changed), `draft` (complete, but not visible yet) or `done`. Without `language`, the callback `language` is called for each item. Return only what the current user may see, and do not query for each item |
+| `texts` | Originals in order. The path is yours, and identifies the text. `label` tells people where the text stands |
+| `language` | Any language of the site. If it is another one, the texts can only be translated by hand |
+| `get` | `pending` is true when the original changed after the translation. Return the old translation all the same |
+| `save` | Both arrays are by path. `$sources` has the originals that were translated, exactly as `texts` returned them: compare them with yours, and return a `WP_Error` if one is different by now. An empty text removes a translation. Paths that are not there stay as they are. An error means that nothing was saved. To refuse single texts, put `paths` in its data (path => reason): each reason is shown next to its text, what the person typed stays there, and `save` is called again with the others |
+| `can` | Asked on every request, for the current user. Only `true` counts. `opentranslate_translate` is not enough to change your objects, and is not required either, except for machine translation. `as_system()` skips it, but not the checks in your `save` |
+
+Set `'live' => false` if visitors do not see at once what `save` stores, because it waits in a draft. Without it, automatic translations are not saved on their own: they wait as suggestions, unless the settings say to publish them.
+
+Texts are not trusted in either direction. Plain texts lose their tags, HTML ones go through `wp_kses_post()`, whoever wrote them. A translated HTML text that loads something its original does not load, such as another image, is refused. If you run shortcodes or your own tags on the texts, refuse in `save` those that the original does not have. Escape them on output as always. A callback that throws or answers with nonsense is an error of that object: the rest of the screen works, and the reason goes to the debug log.
+
+With a source, these methods differ:
+
+| Method | With the key of a source |
+|---|---|
+| `get_original()` | `title`, `language`, `texts` (by path) and `source_hash` |
+| `get_translation()` | `id`, `type`, `lang`, `texts` (by path, only the translated ones), `pending` (number of texts left) and `source_hash`. `null` when nothing is translated |
+| `get_status()` | Every language but the one of the object, with `state` only |
+| `get_sentences()` | `key` is the path. Also `label` and `html` |
+| `save_translation()` | Takes `sentences`, `machine` and `source_hash`. Each sentence needs its `source`, unless `source_hash` is there. A text whose original changed is not saved, and comes back in `rejected`; one that is refused comes back in `refused` (path => reason). If all are refused, the answer is the error `opentranslate_refused`, with `paths` in its data |
+| `machine_translate()` | The same as `get_translation()`, with `warning` |
+| `get_url()`, `delete_translation()` | An empty text, and the error `opentranslate_unsupported` |
 
 ## REST API
 
@@ -53,13 +105,13 @@ if ( class_exists( API::class ) ) {
 |---|---|
 | `GET /wp/v2/pages/5?lang=it` | Reads the translation. For headless sites |
 | `POST /wp/v2/pages/5?lang=it` | Writes title, content, excerpt, slug, translatable meta and status of the translation. A new one is a draft until `status` is `publish` |
-| `GET`, `POST`, `DELETE /opentranslate/v1/post/5/it` | Sentence by sentence. `term` in place of `post` for categories and tags |
+| `GET`, `POST`, `DELETE /opentranslate/v1/post/5/it` | Sentence by sentence. `term` in place of `post` for categories and tags. `GET` and `POST` also work with the key of a source |
 
 Fields that languages share, such as the author, the date and the categories, belong to the original in both cases. With `?lang=`, requests that would change the original by mistake are refused: creating or deleting content, terms, WooCommerce products and batches.
 
 ## AI assistants (MCP)
 
-On WordPress 6.9 and later the plugin registers these [abilities](https://developer.wordpress.org/apis/abilities-api/): `opentranslate/list-languages`, `find-content`, `get-content`, `save-content`, `machine-translate` and `delete-translation`. With the [MCP Adapter](https://github.com/WordPress/mcp-adapter) plugin active, an assistant connected to the site finds them on its own. It works with the permissions of the user it signs in with, so a user with the role Translator can translate and cannot change originals.
+On WordPress 6.9 and later the plugin registers these [abilities](https://developer.wordpress.org/apis/abilities-api/): `opentranslate/list-languages`, `find-content`, `get-content`, `save-content`, `machine-translate` and `delete-translation`. With the [MCP Adapter](https://github.com/WordPress/mcp-adapter) plugin active, an assistant connected to the site finds them on its own. It works with the permissions of the user it signs in with, so a user with the role Translator can translate and cannot change originals. The tools also reach the sources of other plugins: `find-content` takes their key as `name`, the others as `object_type`.
 
 One call changes one language. To change a page everywhere, the assistant saves the original and then each translation. Sentences written this way are marked as not reviewed by a person. Servers that are not based on abilities only see the original, unless they use the REST requests above.
 
@@ -92,6 +144,7 @@ Actions:
 | Hook | Arguments |
 |---|---|
 | `opentranslate_loaded` | none. Every module is ready |
+| `opentranslate_register_sources` | none. Call `API::register_source()` here |
 | `opentranslate_version_saved` | `$type` (`post` or `term`), `$id`, `$lang` |
 | `opentranslate_version_deleted` | `$type`, `$id`, `$lang` (empty: all languages) |
 | `opentranslate_languages_saved` | `$languages` |

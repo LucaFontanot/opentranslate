@@ -237,10 +237,13 @@ class Admin {
 	 */
 	private function object_data() {
 		// phpcs:disable WordPress.Security.NonceVerification -- Selects a view.
-		$type = isset( $_GET['object'] ) && 'term' === $_GET['object'] ? 'term' : 'post';
+		$type = isset( $_GET['object'] ) ? sanitize_key( $_GET['object'] ) : '';
 		$id   = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
 		$lang = isset( $_GET['lang'] ) ? Languages::sanitize_code( sanitize_text_field( wp_unslash( $_GET['lang'] ) ) ) : '';
 		// phpcs:enable
+		if ( Plugin::get( 'sources' )->is_source( $type ) ) {
+			return $this->source_data( $type, $id, $lang );
+		}
 		$languages = Plugin::languages();
 		if ( ( 'all' !== $lang && ! isset( $languages->secondary()[ $lang ] ) ) || ! $languages->secondary() || ! Plugin::can_translate( $type, $id ) ) {
 			return null;
@@ -283,6 +286,40 @@ class Admin {
 		return $data;
 	}
 
+	/**
+	 * Object of another plugin for the sentence by sentence screen.
+	 *
+	 * @param string $key  Source.
+	 * @param int    $id   Object ID.
+	 * @param string $lang Language code, or "all".
+	 * @return array|null Null when it cannot be translated by this user.
+	 */
+	private function source_data( $key, $id, $lang ) {
+		$sources = Plugin::get( 'sources' );
+		$item    = $sources->can( $key, $id ) ? $sources->item( $key, $id ) : null;
+		$targets = $item ? array_diff_key( Plugin::languages()->all(), array( $item['language'] => 1 ) ) : array();
+		if ( ! $targets || ( 'all' !== $lang && ! isset( $targets[ $lang ] ) ) ) {
+			return null;
+		}
+		return array(
+			'type'        => $key,
+			'id'          => $id,
+			'lang'        => $lang,
+			'title'       => $item['title'],
+			// The plugin that owns the object decides what visitors see, and has its own history.
+			'external'    => true,
+			'from'        => $item['language'],
+			'live'        => true,
+			'canPublish'  => false,
+			'tabs'        => $this->tabs( $key, $id ),
+			'allUrl'      => count( $targets ) > 1 ? self::segments_url( $key, $id, 'all' ) : '',
+			'listUrl'     => self::url( array( 'kind' => 'source:' . $key ) ),
+			'editUrl'     => '',
+			'originalUrl' => $item['edit_url'],
+			'viewUrl'     => '',
+		);
+	}
+
 	/*
 	 * Languages of one object.
 	 */
@@ -308,6 +345,22 @@ class Admin {
 	}
 
 	/**
+	 * State of an object of another plugin in words.
+	 *
+	 * @param string $state State.
+	 * @return string[] Key and label.
+	 */
+	private static function source_state( $state ) {
+		$labels = array(
+			'original' => __( 'Original', 'opentranslate' ),
+			'pending'  => __( 'Incomplete', 'opentranslate' ),
+			'draft'    => __( 'Draft', 'opentranslate' ),
+			'done'     => __( 'Translated', 'opentranslate' ),
+		);
+		return isset( $labels[ $state ] ) ? array( $state, $labels[ $state ] ) : self::state( null );
+	}
+
+	/**
 	 * Every language of an object with its state and links.
 	 *
 	 * @param string $type Object type.
@@ -316,12 +369,15 @@ class Admin {
 	 */
 	public function tabs( $type, $id ) {
 		$languages = Plugin::languages();
-		$summary   = Plugin::versions()->summary( $type, $id );
+		$is_source = Plugin::get( 'sources' )->is_source( $type );
+		$item      = $is_source ? Plugin::get( 'sources' )->item( $type, $id ) : null;
+		$summary   = $is_source ? array() : Plugin::versions()->summary( $type, $id );
 		$list      = array();
 		foreach ( $languages->all() as $code => $language ) {
-			$default = $languages->default_code() === $code;
+			$default = $is_source ? $item && $item['language'] === $code : $languages->default_code() === $code;
 			$info    = $summary[ $code ] ?? null;
 			$state   = $default ? array( 'original', __( 'Original', 'opentranslate' ) ) : self::state( $info );
+			$state   = $is_source ? self::source_state( $item['status'][ $code ] ?? '' ) : $state;
 			$list[]  = array(
 				'code'     => $code,
 				'name'     => $language['name'],
@@ -360,15 +416,17 @@ class Admin {
 	/**
 	 * Chip that shows a state and opens the translation.
 	 *
-	 * @param string      $type Object type.
-	 * @param int         $id   Object ID.
-	 * @param array       $lang Language.
-	 * @param object|null $info Row of Versions::summary().
-	 * @param bool        $text Whether to print the state as text.
+	 * @param string   $type  Object type.
+	 * @param int      $id    Object ID.
+	 * @param array    $lang  Language.
+	 * @param string[] $state Key and label of the state.
+	 * @param bool     $text  Whether to print the state as text.
 	 * @return string
 	 */
-	private function chip( $type, $id, array $lang, $info, $text ) {
-		$state = self::state( $info );
+	private function chip( $type, $id, array $lang, array $state, $text ) {
+		if ( 'original' === $state[0] ) {
+			return '<span class="ot-chip">' . esc_html( $state[1] ) . '</span>';
+		}
 		$label = $lang['name'] . ': ' . $state[1];
 		return sprintf(
 			'<a class="ot-chip is-%1$s" href="%2$s" title="%3$s" aria-label="%3$s" data-lang="%4$s">%5$s</a>',
@@ -602,7 +660,7 @@ class Admin {
 		$summary = Plugin::versions()->summary( $type, $id );
 		$html    = '';
 		foreach ( Plugin::languages()->secondary() as $code => $language ) {
-			$html .= $this->chip( $type, $id, $language, $summary[ $code ] ?? null, false ) . ' ';
+			$html .= $this->chip( $type, $id, $language, self::state( $summary[ $code ] ?? null ), false ) . ' ';
 		}
 		return '<span class="ot-chips">' . $html . '</span>';
 	}
@@ -649,18 +707,34 @@ class Admin {
 				$types[ 'term:' . $name ] = $object->labels->name;
 			}
 		}
+		foreach ( Plugin::get( 'sources' )->all() as $name => $source ) {
+			$types[ 'source:' . $name ] = $source['label'];
+		}
 		// phpcs:disable WordPress.Security.NonceVerification -- Filters of a list.
 		$kind   = isset( $_GET['kind'] ) ? sanitize_text_field( wp_unslash( $_GET['kind'] ) ) : '';
 		$kind   = isset( $types[ $kind ] ) ? $kind : ( isset( $types['post:page'] ) ? 'post:page' : (string) key( $types ) );
 		$todo   = isset( $_GET['todo'] ) ? Languages::sanitize_code( sanitize_text_field( wp_unslash( $_GET['todo'] ) ) ) : '';
-		$todo   = isset( $languages[ $todo ] ) ? $todo : '';
 		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 		$page   = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
 		// phpcs:enable
 		list( $object_type, $name ) = array_pad( explode( ':', $kind, 2 ), 2, '' );
 
-		$this->print_progress( $languages, $object_type, $name, $types[ $kind ] ?? '' );
-		$found = 'term' === $object_type ? $this->find_terms( $name, $todo, $search, $page ) : $this->find_posts( $name, $todo, $search, $page );
+		$is_source = 'source' === $object_type;
+		$todo      = isset( $languages[ $todo ] ) || ( $is_source && Plugin::languages()->get( $todo ) ) ? $todo : '';
+		if ( $is_source ) {
+			$object_type = $name;
+			$found       = $this->find_items( $name, $todo, $search, $page );
+			$progress    = Plugin::get( 'sources' )->progress( $name );
+			// The default language has a column only when something is written in another one.
+			$default = Plugin::languages()->default_code();
+			if ( $todo === $default || ! empty( $progress[ $default ]['total'] ) || array_diff( wp_list_pluck( $found['items'], 'language' ), array( $default ) ) ) {
+				$languages = Plugin::languages()->all();
+			}
+			$this->print_cards( $progress ? $languages : array(), $progress, $types[ $kind ] );
+		} else {
+			$this->print_progress( $languages, $object_type, $name, $types[ $kind ] ?? '' );
+			$found = 'term' === $object_type ? $this->find_terms( $name, $todo, $search, $page ) : $this->find_posts( $name, $todo, $search, $page );
+		}
 
 		echo '<form method="get" class="ot-filters"><input type="hidden" name="page" value="opentranslate" />';
 		echo '<label class="screen-reader-text" for="ot-kind">' . esc_html__( 'Content type', 'opentranslate' ) . '</label><select id="ot-kind" name="kind">';
@@ -673,6 +747,10 @@ class Admin {
 			echo '<option value="' . esc_attr( $code ) . '"' . selected( $todo, $code, false ) . '>' . esc_html( sprintf( __( 'To do in %s', 'opentranslate' ), $language['name'] ) ) . '</option>';
 		}
 		echo '</select> <label class="screen-reader-text" for="ot-search">' . esc_html__( 'Search', 'opentranslate' ) . '</label><input type="search" id="ot-search" name="s" value="' . esc_attr( $search ) . '" placeholder="' . esc_attr__( 'Search…', 'opentranslate' ) . '" /> <button class="button">' . esc_html__( 'Filter', 'opentranslate' ) . '</button></form>';
+
+		if ( ! empty( $found['notice'] ) ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html( $found['notice'] ) . '</p></div>';
+		}
 
 		$machine = '' !== Plugin::get( 'machine' )->provider();
 		if ( $machine ) {
@@ -693,18 +771,23 @@ class Admin {
 			echo '<td class="check-column"><input type="checkbox" id="ot-all" aria-label="' . esc_attr__( 'Select all', 'opentranslate' ) . '" /></td>';
 		}
 		echo '<th scope="col">' . esc_html__( 'Title', 'opentranslate' ) . '</th>';
-		foreach ( $languages as $language ) {
-			echo '<th scope="col">' . esc_html( $language['name'] ) . ( $language['live'] ? '' : ' <small>(' . esc_html__( 'hidden', 'opentranslate' ) . ')</small>' ) . '</th>';
+		foreach ( $languages as $code => $language ) {
+			echo '<th scope="col" data-lang="' . esc_attr( $code ) . '">' . esc_html( $language['name'] ) . ( $language['live'] ? '' : ' <small>(' . esc_html__( 'hidden', 'opentranslate' ) . ')</small>' ) . '</th>';
 		}
 		echo '</tr></thead><tbody>';
-		$ids = wp_list_pluck( $found['items'], 'id' );
-		$this->prime( $object_type, $ids );
+		if ( ! $is_source ) {
+			$this->prime( $object_type, wp_list_pluck( $found['items'], 'id' ) );
+		}
 		foreach ( $found['items'] as $item ) {
 			$id = (int) $item->id;
-			if ( ! Plugin::can_translate( $object_type, $id ) ) {
+			if ( ! $is_source && ! Plugin::can_translate( $object_type, $id ) ) {
 				continue;
 			}
-			$edit  = 'term' === $object_type ? ( current_user_can( 'edit_term', $id ) ? get_edit_term_link( $id ) : '' ) : get_edit_post_link( $id );
+			if ( $is_source ) {
+				$edit = $item->edit_url;
+			} else {
+				$edit = 'term' === $object_type ? ( current_user_can( 'edit_term', $id ) ? get_edit_term_link( $id ) : '' ) : get_edit_post_link( $id );
+			}
 			$title = '' === trim( $item->title ) ? __( '(no title)', 'opentranslate' ) : $item->title;
 			echo '<tr data-id="' . esc_attr( $id ) . '" data-type="' . esc_attr( $object_type ) . '">';
 			if ( $machine ) {
@@ -717,9 +800,10 @@ class Admin {
 				echo ' <span class="post-state">' . esc_html( $status ? $status->label : $item->status ) . '</span>';
 			}
 			echo '</td>';
-			$summary = Plugin::versions()->summary( $object_type, $id );
+			$summary = $is_source ? array() : Plugin::versions()->summary( $object_type, $id );
 			foreach ( $languages as $code => $language ) {
-				echo '<td>' . $this->chip( $object_type, $id, $language, $summary[ $code ] ?? null, true ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in chip().
+				$state = $is_source ? self::source_state( $item->states[ $code ] ) : self::state( $summary[ $code ] ?? null );
+				echo '<td>' . $this->chip( $object_type, $id, $language, $state, true ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in chip().
 			}
 			echo '</tr>';
 		}
@@ -762,15 +846,70 @@ class Admin {
 			$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT v.lang, COUNT(*) n FROM %i v USE INDEX (state) JOIN {$wpdb->posts} o ON o.ID = v.object_id AND o.post_type = %s AND o.post_status = 'publish' WHERE v.object_type = 'post' AND v.status = 'publish' AND v.pending = 0 GROUP BY v.lang", $versions, $name ), OBJECT_K );
 		}
 		// phpcs:enable
+		$progress = array();
+		foreach ( array_keys( $languages ) as $code ) {
+			$progress[ $code ] = array(
+				'done'  => isset( $rows[ $code ] ) ? (int) $rows[ $code ]->n : 0,
+				'total' => $total,
+			);
+		}
+		$this->print_cards( $languages, $progress, $label );
+	}
+
+	/**
+	 * One card for each language.
+	 *
+	 * @param array[] $languages Languages.
+	 * @param array[] $progress  By language: done and total.
+	 * @param string  $label     Label of the content type.
+	 */
+	private function print_cards( array $languages, array $progress, $label ) {
 		echo '<div class="ot-cards">';
 		foreach ( $languages as $code => $language ) {
-			$done = isset( $rows[ $code ] ) ? (int) $rows[ $code ]->n : 0;
+			$done  = $progress[ $code ]['done'];
+			$total = $progress[ $code ]['total'];
 			echo '<div class="ot-card"><strong>' . ( $language['flag'] ? '<img src="' . esc_url( OPENTRANSLATE_URL . 'assets/svg/' . $language['flag'] . '.svg' ) . '" alt="" /> ' : '' ) . esc_html( $language['name'] ) . '</strong>';
 			/* translators: 1: number of translated items, 2: total, 3: content type, for example "Pages". */
 			echo '<span>' . esc_html( sprintf( __( '%1$d of %2$d complete (%3$s)', 'opentranslate' ), $done, $total, $label ) ) . '</span>';
 			echo '<progress max="' . esc_attr( max( 1, $total ) ) . '" value="' . esc_attr( $done ) . '" aria-label="' . esc_attr( $language['name'] ) . '"></progress></div>';
 		}
 		echo '</div>';
+	}
+
+	/**
+	 * Content of another plugin for the overview.
+	 *
+	 * @param string $key    Source.
+	 * @param string $todo   Only what is left to do in this language.
+	 * @param string $search Search.
+	 * @param int    $page   Page.
+	 * @return array items (id, title, edit_url, language, states), total, and notice: a text.
+	 */
+	private function find_items( $key, $todo, $search, $page ) {
+		$found = Plugin::get( 'sources' )->find( $key, $todo, $search, $page );
+		if ( is_wp_error( $found ) ) {
+			return array(
+				'items'  => array(),
+				'total'  => 0,
+				'notice' => $found->get_error_message(),
+			);
+		}
+		$items = array();
+		foreach ( $found['items'] as $item ) {
+			$items[] = (object) array(
+				'id'       => $item['id'],
+				'title'    => $item['title'],
+				'edit_url' => $item['edit_url'],
+				'language' => $item['language'],
+				'states'   => $item['status'],
+			);
+		}
+		return array(
+			'items'  => $items,
+			'total'  => $found['total'],
+			/* translators: %d: number of items. */
+			'notice' => $found['partial'] ? sprintf( __( 'Only the first %d items were checked. Use the search to find the others.', 'opentranslate' ), Sources::LIMIT ) : '',
+		);
 	}
 
 	/**
