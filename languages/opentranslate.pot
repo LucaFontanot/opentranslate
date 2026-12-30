@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-30T13:13:43+00:00\n"
+"POT-Creation-Date: 2026-12-30T13:21:06+00:00\n"
 "Project-Id-Version: OpenTranslate 2.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/opentranslate\n"
 "X-Domain: opentranslate\n"
@@ -492,20 +492,20 @@ msgstr ""
 msgid "It adds an image or other content that is loaded from an address, which the original does not have."
 msgstr ""
 
-#: includes/class-sources.php:735
+#: includes/class-sources.php:736
 msgid "This content is written in a language that the site does not have."
 msgstr ""
 
-#: includes/class-sources.php:789
+#: includes/class-sources.php:790
 msgid "Some sentences have to be translated by hand: their known translation lacks tags or placeholders of the original."
 msgstr ""
 
-#: includes/class-sources.php:793
+#: includes/class-sources.php:794
 msgid "Nothing was changed, because visitors would see it at once. The automatic texts wait there as suggestions, sentence by sentence."
 msgstr ""
 
 #. translators: %d: number of sentences.
-#: includes/class-sources.php:804
+#: includes/class-sources.php:805
 #, php-format
 msgid "%d sentence was not saved:"
 msgid_plural "%d sentences were not saved:"

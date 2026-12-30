@@ -697,13 +697,14 @@ class Sources {
 			while ( $tags->next_tag() ) {
 				$is_link = in_array( $tags->get_tag(), array( 'A', 'AREA' ), true );
 				foreach ( (array) $tags->get_attribute_names_with_prefix( '' ) as $name ) {
-					$value = (string) $tags->get_attribute( $name );
+					// Read as browsers read an address: tabs and new lines are not there, nor what comes before it.
+					$value = ltrim( str_replace( array( "\t", "\r", "\n" ), '', (string) $tags->get_attribute( $name ) ), "\x00..\x20" );
 					if ( in_array( $name, array( 'alt', 'title', 'aria-label', 'cite' ), true ) || ( $is_link && 'href' === $name ) ) {
 						continue;
 					}
 					// Scripts for lazy loading read addresses from attributes with any name. Browsers accept
-					// "https:example.com", and ignore tabs and new lines inside an address.
-					if ( in_array( $name, array( 'src', 'srcset', 'poster', 'data', 'background', 'href', 'xlink:href' ), true ) || preg_match( '~//|\\\\|(?:url|image|image-set)\s*\(~i', $value ) || ( ! in_array( $name, array( 'class', 'id', 'style' ), true ) && preg_match( '~[a-z][a-z0-9+.-]*:\S~i', (string) preg_replace( '~[\t\r\n]~', '', $value ) ) ) ) {
+					// "https:example.com", and read "\\" as "/".
+					if ( in_array( $name, array( 'src', 'srcset', 'poster', 'data', 'background', 'href', 'xlink:href' ), true ) || preg_match( '~//|\\\\|(?:url|image|image-set)\s*\(~i', $value ) || ( ! in_array( $name, array( 'class', 'id', 'style' ), true ) && preg_match( '~[a-z][a-z0-9+.-]*:\S~i', $value ) ) ) {
 						$list[] = $name . '=' . $value;
 					}
 				}

@@ -265,6 +265,17 @@ foreach ( array( '<p data-src="https:evil.test/x">x</p>', '<img src="https:evil.
 }
 OT_Test::same( array(), $sources->save( 'sample', 11, 'de', array( $one( 'intro', $pic, '<p data-caption="Foto: Rom, 12:30" class="md:flex" style="color:red">x</p>' ) ) )['refused'], 'a colon is not an address' );
 
+// Browsers read an address without tabs and new lines, and "\\" as "/". Asked directly: what
+// wp_kses_post() removes today must not hide a hole here.
+$more = ( static function () { return static function ( $a, $b ) { return self::loads_more( $a, $b ); }; } )->bindTo( null, Sources::class )();
+foreach ( array( "data-src=\"/\t/evil.test/x\"", 'data-src="/&#10;/evil.test/x"', 'data-src="/&Tab;/evil.test/x"', "data-src=\"/\r\n/evil.test/x\"", 'data-src="/\\evil.test"', 'data-src="\\\\evil.test"', "data-src=\"ht\ntps:evil.test\"", 'data-src="ht&#9;tps&#58;evil.test"', "data-src=\" \x01 //evil.test\"", 'data-srcset="/a.png 1x, https:evil.test/b.png 2x"', "data-srcset=\"/a.png 1x, /\t/evil.test/b.png 2x\"", 'srcset="/a.png 1x, /b.png 2x"', "style=\"background:u\trl(/x)\"", 'style="background:u\\72l(/x)"', "style=\"background:url\n(/x)\"" ) as $bad ) {
+	if ( false !== strpos( $bad, '&Tab;' ) && version_compare( get_bloginfo( 'version' ), '6.6', '<' ) ) { continue; } // Not decoded there, and wp_kses_post() escapes it.
+	OT_Test::same( true, $more( '<p>x</p>', "<p $bad>x</p>" ), 'an address in disguise: ' . wp_json_encode( $bad ) );
+	OT_Test::same( false, $more( "<p $bad>x</p>", "<p $bad>y</p>" ), 'which the original may have' );
+	$r = $sources->save( 'sample', 11, 'de', array( $one( 'intro', $pic, "<p $bad>Neu</p>" ) ) );
+	OT_Test::ok( $r['refused'] || ! $more( '<p>x</p>', wp_kses_post( "<p $bad>Neu</p>" ) ), 'and it is not saved' );
+}
+
 /* What the filter empties is not a wish to delete. */
 $reset();
 $sources->save( 'sample', 11, 'it', array( $one( 'fields.0.label', "Your name $u", 'Il tuo nome' ) ) );
