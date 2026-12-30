@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       OpenTranslate
  * Description:       Free and open multilingual plugin. Translate page by page in the native editor or sentence by sentence, with translated URLs, SEO, WooCommerce and optional machine translation.
- * Version:           2.1.0
+ * Version:           2.2.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            OpenTranslate Contributors
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'OPENTRANSLATE_VERSION', '2.1.0' );
+define( 'OPENTRANSLATE_VERSION', '2.2.0' );
 define( 'OPENTRANSLATE_DB_VERSION', '2' );
 define( 'OPENTRANSLATE_FILE', __FILE__ );
 define( 'OPENTRANSLATE_PATH', plugin_dir_path( __FILE__ ) );

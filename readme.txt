@@ -4,7 +4,7 @@ Tags: multilingual, translation, translate, language switcher, woocommerce
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.1.0
+Stable tag: 2.2.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -42,6 +42,7 @@ Sentences you translate are remembered and offered again when the same sentence 
 * A Translator role, for people who translate published content but do not edit the originals.
 * Optional machine translation with a service you choose. See "External services" below.
 * Import from Polylang, WPML, TranslatePress and the earlier WP OpenTranslate plugin.
+* Content of other plugins, such as forms, when those plugins offer it to OpenTranslate. It appears next to your pages and is translated sentence by sentence.
 * WP-CLI commands under `wp opentranslate`, and a PHP class for other plugins.
 * AI assistants: on WordPress 6.9 and later, an assistant connected through the MCP Adapter plugin can read and write every language, within the permissions of its user.
 
@@ -125,7 +126,7 @@ When an administrator saves the language list, or when the translations of WP Op
 
 These are all optional. Nothing is sent until an administrator chooses a service in Translations > Settings **and** someone asks for an automatic translation, in the Translations screens, with the command `wp opentranslate translate`, or through a plugin or an AI assistant that you connected to the site.
 
-What is sent: the texts that are still missing in the chosen page, term or list of site texts (title, sentences, excerpt and translatable custom fields such as SEO descriptions), the source and target language, and your key for the service. Sentences that were already translated on your site are not sent again. No data about your visitors is collected or sent, but the texts themselves are sent as they are, including any personal data written in them.
+What is sent: the texts that are still missing in the chosen page, term, list of site texts or content of another plugin (title, sentences, excerpt and translatable custom fields such as SEO descriptions; for another plugin, the texts it asks to translate), the source and target language, and your key for the service. Sentences that were already translated on your site are not sent again. No data about your visitors is collected or sent, but the texts themselves are sent as they are, including any personal data written in them.
 
 **DeepL**, sent to api.deepl.com, or api-free.deepl.com with a free key. [Terms](https://www.deepl.com/en/pro-license), [privacy policy](https://www.deepl.com/en/privacy).
 
@@ -146,6 +147,14 @@ What is sent: the texts that are still missing in the chosen page, term or list 
 The flags come from [flag-icons](https://github.com/lipis/flag-icons), MIT license.
 
 == Changelog ==
+
+= 2.2.0 =
+* Other plugins can now offer their own content, such as forms, for translation. It appears in Translations next to your pages, with search and the state of each language, and is translated sentence by sentence, with automatic translation and the sentences you have already translated.
+* If the other plugin refuses a sentence, the reason is shown next to it and your text stays there.
+* This content can be written in any language of the site, not only in the default one.
+* Automatic translation keeps placeholders such as {field:email}, and translates the words of links written as [words](address) without touching the address.
+* The sentences you have already translated stay with their language if you change the default language before you translate any page.
+* For developers: new PHP methods to register content, to translate texts and to use the translation memory. See the documentation on GitHub.
 
 = 2.1.0 =
 * Sites with WP OpenTranslate move to OpenTranslate on their own: activate the plugin, and it imports the translations and settings, checks them and removes the earlier plugin. Make a backup first.

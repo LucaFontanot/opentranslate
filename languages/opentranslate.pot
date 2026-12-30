@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-27T14:13:10+00:00\n"
-"Project-Id-Version: OpenTranslate 2.1.0\n"
+"POT-Creation-Date: 2026-12-30T12:48:10+00:00\n"
+"Project-Id-Version: OpenTranslate 2.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/opentranslate\n"
 "X-Domain: opentranslate\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -32,7 +32,7 @@ msgstr ""
 #: includes/class-abilities.php:39
 #: includes/class-admin.php:66
 #: includes/class-admin.php:67
-#: includes/class-admin.php:630
+#: includes/class-admin.php:688
 msgid "Translations"
 msgstr ""
 
@@ -64,21 +64,22 @@ msgstr ""
 msgid "Delete a translation"
 msgstr ""
 
-#: includes/class-abilities.php:267
-#: includes/class-api.php:444
+#: includes/class-abilities.php:273
+#: includes/class-api.php:815
 msgid "This is not one of the languages to translate into."
 msgstr ""
 
-#: includes/class-abilities.php:304
-#: includes/class-api.php:479
+#: includes/class-abilities.php:341
+#: includes/class-api.php:787
 #: includes/class-linked.php:124
 #: includes/class-linked.php:312
 #: includes/class-linked.php:439
+#: includes/class-sources.php:183
 msgid "The original could not be found."
 msgstr ""
 
-#: includes/class-abilities.php:368
-#: includes/class-api.php:517
+#: includes/class-abilities.php:411
+#: includes/class-api.php:796
 msgid "The original has changed since it was read. Read it again. Nothing was saved."
 msgstr ""
 
@@ -92,8 +93,8 @@ msgstr ""
 
 #: includes/class-admin.php:69
 #: includes/class-admin.php:80
-#: includes/class-admin.php:519
-#: includes/class-admin.php:554
+#: includes/class-admin.php:577
+#: includes/class-admin.php:612
 #: assets/js/editor.js:255
 msgid "Languages"
 msgstr ""
@@ -112,166 +113,200 @@ msgstr ""
 msgid "OpenTranslate cannot work together with %s: both change the addresses of the site, which can cause endless redirects. Turn the other plugin off. Its translations stay in the database and can still be imported from Translations > Settings."
 msgstr ""
 
-#: includes/class-admin.php:298
+#: includes/class-admin.php:335
 msgid "Not translated"
 msgstr ""
 
-#: includes/class-admin.php:302
+#: includes/class-admin.php:339
 msgid "Original changed"
 msgstr ""
 
 #. translators: %d: number of sentences.
-#: includes/class-admin.php:305
+#: includes/class-admin.php:342
 #, php-format
 msgid "%d to translate"
 msgid_plural "%d to translate"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-admin.php:307
+#: includes/class-admin.php:344
 msgid "Published"
 msgstr ""
 
-#: includes/class-admin.php:307
+#: includes/class-admin.php:344
+#: includes/class-admin.php:357
 msgid "Draft"
 msgstr ""
 
-#: includes/class-admin.php:324
+#: includes/class-admin.php:355
+#: includes/class-admin.php:379
 msgid "Original"
 msgstr ""
 
-#: includes/class-admin.php:458
+#: includes/class-admin.php:356
+msgid "Incomplete"
+msgstr ""
+
+#: includes/class-admin.php:358
+msgid "Translated"
+msgstr ""
+
+#: includes/class-admin.php:516
 #: includes/class-switcher.php:200
 #: includes/class-switcher.php:304
-#: assets/js/admin.js:129
-#: assets/js/admin.js:238
-#: assets/js/admin.js:768
-#: assets/js/admin.js:858
+#: assets/js/admin.js:155
+#: assets/js/admin.js:265
+#: assets/js/admin.js:821
+#: assets/js/admin.js:911
 #: assets/js/editor.js:149
 msgid "Language"
 msgstr ""
 
-#: includes/class-admin.php:464
+#: includes/class-admin.php:522
 msgid "Save the draft first."
 msgstr ""
 
-#: includes/class-admin.php:492
+#: includes/class-admin.php:550
 #: assets/js/editor.js:261
 msgid "The title, text, excerpt and address belong to this language. Everything else is shared by all languages."
 msgstr ""
 
-#: includes/class-admin.php:494
-#: assets/js/admin.js:552
+#: includes/class-admin.php:552
+#: assets/js/admin.js:604
 msgid "Address (slug)"
 msgstr ""
 
-#: includes/class-admin.php:497
+#: includes/class-admin.php:555
 #: assets/js/editor.js:279
 msgid "Translate sentence by sentence"
 msgstr ""
 
-#: includes/class-admin.php:618
-#: includes/class-admin.php:626
+#: includes/class-admin.php:676
+#: includes/class-admin.php:684
 msgid "Loading…"
 msgstr ""
 
-#: includes/class-admin.php:632
+#: includes/class-admin.php:690
 msgid "Which languages does your site speak?"
 msgstr ""
 
-#: includes/class-admin.php:632
+#: includes/class-admin.php:690
 msgid "Add a language, then translate each page in the normal editor or sentence by sentence."
 msgstr ""
 
-#: includes/class-admin.php:634
-#: assets/js/admin.js:911
+#: includes/class-admin.php:692
+#: assets/js/admin.js:964
 msgid "Add a language"
 msgstr ""
 
-#: includes/class-admin.php:666
+#: includes/class-admin.php:740
 msgid "Content type"
 msgstr ""
 
-#: includes/class-admin.php:670
+#: includes/class-admin.php:744
 msgid "State"
 msgstr ""
 
-#: includes/class-admin.php:670
+#: includes/class-admin.php:744
 msgid "Everything"
 msgstr ""
 
 #. translators: %s: language name.
-#: includes/class-admin.php:673
+#: includes/class-admin.php:747
 #, php-format
 msgid "To do in %s"
 msgstr ""
 
-#: includes/class-admin.php:675
-#: assets/js/admin.js:777
+#: includes/class-admin.php:749
+#: assets/js/admin.js:830
 msgid "Search"
 msgstr ""
 
-#: includes/class-admin.php:675
+#: includes/class-admin.php:749
 msgid "Search…"
 msgstr ""
 
-#: includes/class-admin.php:675
+#: includes/class-admin.php:749
 msgid "Filter"
 msgstr ""
 
 #. translators: %s: settings link.
-#: includes/class-admin.php:684
+#: includes/class-admin.php:762
 #, php-format
 msgid "Want a first draft made for you? Choose an <a href=\"%s\">automatic translation service</a>."
 msgstr ""
 
-#: includes/class-admin.php:693
+#: includes/class-admin.php:771
 msgid "Select all"
 msgstr ""
 
-#: includes/class-admin.php:695
-#: assets/js/admin.js:149
+#: includes/class-admin.php:773
+#: assets/js/admin.js:175
 msgid "Title"
 msgstr ""
 
-#: includes/class-admin.php:697
+#: includes/class-admin.php:775
 msgid "hidden"
 msgstr ""
 
-#: includes/class-admin.php:708
-#: assets/js/admin.js:227
+#: includes/class-admin.php:791
+#: assets/js/admin.js:254
 msgid "(no title)"
 msgstr ""
 
 #. translators: %s: title.
-#: includes/class-admin.php:712
+#: includes/class-admin.php:795
 #, php-format
 msgid "Select %s"
 msgstr ""
 
-#: includes/class-admin.php:727
+#: includes/class-admin.php:811
 msgid "Nothing left to do here."
 msgstr ""
 
-#: includes/class-admin.php:727
+#: includes/class-admin.php:811
 msgid "Nothing found."
 msgstr ""
 
 #. translators: 1: number of translated items, 2: total, 3: content type, for example "Pages".
-#: includes/class-admin.php:770
+#: includes/class-admin.php:873
 #, php-format
 msgid "%1$d of %2$d complete (%3$s)"
 msgstr ""
 
-#: includes/class-api.php:364
+#. translators: %d: number of items.
+#: includes/class-admin.php:911
+#, php-format
+msgid "Only the first %d items were checked. Use the search to find the others."
+msgstr ""
+
+#: includes/class-api.php:531
+msgid "This content belongs to another plugin. Delete its translation there, or save its sentences as empty texts."
+msgstr ""
+
+#: includes/class-api.php:534
 msgid "There is no translation in this language."
 msgstr ""
 
-#: includes/class-api.php:384
+#. translators: %s: names of fields.
+#: includes/class-api.php:687
+#, php-format
+msgid "This content is translated sentence by sentence, without: %s"
+msgstr ""
+
+#: includes/class-api.php:693
+msgid "Each sentence needs a target, and its source or the source_hash of the original."
+msgstr ""
+
+#: includes/class-api.php:721
+msgid "Nothing was saved."
+msgstr ""
+
+#: includes/class-api.php:778
 msgid "You are not allowed to use automatic translation."
 msgstr ""
 
-#: includes/class-api.php:482
+#: includes/class-api.php:856
 #: includes/class-editing.php:81
 #: includes/class-editing.php:194
 #: includes/class-editing.php:263
@@ -279,46 +314,46 @@ msgid "You are not allowed to translate this content into this language."
 msgstr ""
 
 #. translators: %s: names of fields.
-#: includes/class-api.php:504
+#: includes/class-api.php:875
 #, php-format
 msgid "Unknown field: %s"
 msgstr ""
 
 #. translators: %s: name of a field.
-#: includes/class-api.php:509
+#: includes/class-api.php:880
 #, php-format
 msgid "This field must be a text: %s"
 msgstr ""
 
-#: includes/class-api.php:513
+#: includes/class-api.php:884
 msgid "The status must be \"publish\" or \"draft\"."
 msgstr ""
 
-#: includes/class-api.php:520
+#: includes/class-api.php:891
 msgid "Send the content or the sentences, not both."
 msgstr ""
 
-#: includes/class-api.php:523
+#: includes/class-api.php:894
 #: includes/class-editing.php:377
 msgid "This page is made with a page builder. Translate it sentence by sentence."
 msgstr ""
 
-#: includes/class-api.php:528
+#: includes/class-api.php:899
 msgid "This translation has a content of its own and no longer follows the original. Send its content."
 msgstr ""
 
-#: includes/class-api.php:532
+#: includes/class-api.php:903
 msgid "Each sentence needs a target, and a key or a source."
 msgstr ""
 
 #. translators: %s: name of a custom field.
-#: includes/class-api.php:540
+#: includes/class-api.php:911
 #, php-format
 msgid "This custom field cannot be translated: %s"
 msgstr ""
 
 #. translators: %s: name of a custom field.
-#: includes/class-api.php:544
+#: includes/class-api.php:915
 #, php-format
 msgid "This custom field is translated sentence by sentence: %s"
 msgstr ""
@@ -343,105 +378,131 @@ msgstr ""
 msgid "At least one language is required."
 msgstr ""
 
-#: includes/class-machine.php:37
+#: includes/class-machine.php:42
 msgid "WordPress AI (Settings > Connectors)"
 msgstr ""
 
-#: includes/class-machine.php:58
+#: includes/class-machine.php:63
 msgid "OpenAI-compatible service or local model (Ollama)"
 msgstr ""
 
-#: includes/class-machine.php:130
+#: includes/class-machine.php:137
 msgid "Unknown target language."
 msgstr ""
 
-#: includes/class-machine.php:150
+#: includes/class-machine.php:157
 msgid "Choose a machine translation service in the settings first."
 msgstr ""
 
-#: includes/class-machine.php:215
+#: includes/class-machine.php:222
 msgid "The translation service returned an unusable answer. Try again or choose another service or model."
 msgstr ""
 
-#: includes/class-machine.php:396
+#: includes/class-machine.php:455
 msgid "Too many requests: wait a little and try again."
 msgstr ""
 
-#: includes/class-machine.php:396
+#: includes/class-machine.php:455
 msgid "The quota of your account is used up."
 msgstr ""
 
 #. translators: 1: HTTP status code, 2: message from the service.
-#: includes/class-machine.php:399
+#: includes/class-machine.php:458
 #, php-format
 msgid "The translation service answered with an error (%1$d). %2$s"
 msgstr ""
 
-#: includes/class-machine.php:521
+#: includes/class-machine.php:580
 msgid "Enter the address of your LibreTranslate server."
 msgstr ""
 
-#: includes/class-machine.php:609
+#: includes/class-machine.php:668
 msgid "Enter the address and the model of the service."
 msgstr ""
 
-#: includes/class-machine.php:656
+#: includes/class-machine.php:715
 msgid "AI is not available on this site."
 msgstr ""
 
-#: includes/class-machine.php:667
+#: includes/class-machine.php:726
 msgid "Connect an AI service in Settings > Connectors first."
 msgstr ""
 
-#: includes/class-migration.php:303
+#: includes/class-migration.php:306
 msgid "The translations of WP OpenTranslate could not all be imported. Nothing of that plugin was deleted. Try again from Translations > Settings > Import."
 msgstr ""
 
 #. translators: 1: number of pages and posts, 2: number of categories and tags, 3: number of site texts.
-#: includes/class-migration.php:308
+#: includes/class-migration.php:311
 #, php-format
 msgid "The translations of WP OpenTranslate were imported. Pages and posts: %1$s. Categories and tags: %2$s. Site texts: %3$s."
 msgstr ""
 
-#: includes/class-migration.php:309
+#: includes/class-migration.php:312
 msgid "The earlier plugin was removed. A copy of its data stays in the database."
 msgstr ""
 
-#: includes/class-migration.php:309
+#: includes/class-migration.php:312
 msgid "The earlier plugin is turned off but could not be removed. You can delete it from this site."
 msgstr ""
 
-#: includes/class-migration.php:311
+#: includes/class-migration.php:314
 msgid "It used a separate menu for each language. Now one menu serves them all: check its labels in Translations > Site texts."
 msgstr ""
 
-#: includes/class-migration.php:315
+#: includes/class-migration.php:318
 msgid "OpenTranslate is importing the translations of WP OpenTranslate. This page reloads until it is finished."
 msgstr ""
 
-#: includes/class-rest-api.php:231
+#: includes/class-rest-api.php:256
 msgid "Pages that visitors already see were not changed. The automatic texts wait there as suggestions, sentence by sentence."
 msgstr ""
 
-#: includes/class-rest-api.php:286
+#: includes/class-rest-api.php:311
 msgid "This version no longer exists."
 msgstr ""
 
-#: includes/class-rest-api.php:369
+#: includes/class-rest-api.php:394
 msgid "The default language cannot change while translations exist: your original pages are written in it."
 msgstr ""
 
 #. translators: %s: language code.
-#: includes/class-rest-api.php:380
+#: includes/class-rest-api.php:405
 #, php-format
 msgid "A page of the site already uses the address /%s/. It is hidden by the new language: change the address of that page."
 msgstr ""
 
 #. translators: %s: language name.
-#: includes/class-rest-api.php:387
+#: includes/class-rest-api.php:412
 #, php-format
 msgid "WordPress has no language pack for %s, or it could not be downloaded."
 msgstr ""
+
+#. translators: %s: kind of content of another plugin, for example "Forms".
+#: includes/class-sources.php:163
+#, php-format
+msgid "The plugin that manages this content did not answer correctly: %s"
+msgstr ""
+
+#: includes/class-sources.php:598
+msgid "It adds an image or other content that is loaded from an address, which the original does not have."
+msgstr ""
+
+#: includes/class-sources.php:729
+msgid "This content is written in a language that the site does not have."
+msgstr ""
+
+#: includes/class-sources.php:766
+msgid "Nothing was changed, because visitors would see it at once. The automatic texts wait there as suggestions, sentence by sentence."
+msgstr ""
+
+#. translators: %d: number of sentences.
+#: includes/class-sources.php:777
+#, php-format
+msgid "%d sentence was not saved:"
+msgid_plural "%d sentences were not saved:"
+msgstr[0] ""
+msgstr[1] ""
 
 #: includes/class-strings.php:558
 msgid "Site title, menus, widgets and block templates"
@@ -563,633 +624,650 @@ msgstr ""
 msgid "Something went wrong. Please try again."
 msgstr ""
 
-#: assets/js/admin.js:55
+#. translators: %d: number of sentences.
+#: assets/js/admin.js:59
+#, js-format
+msgid "%d sentence was not saved. The reason is next to it."
+msgid_plural "%d sentences were not saved. The reason is next to each of them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/js/admin.js:60
+msgid "The others are saved."
+msgstr ""
+
+#: assets/js/admin.js:70
 msgid "The original changed while you were working. These sentences are no longer in it, so their translation was not used. Copy what you still need:"
 msgstr ""
 
-#: assets/js/admin.js:85
+#: assets/js/admin.js:106
 msgid "Select at least one item."
 msgstr ""
 
 #. translators: %d: number of items.
-#: assets/js/admin.js:114
+#: assets/js/admin.js:140
 #, js-format
 msgid "%d item translated."
 msgid_plural "%d items translated."
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/js/admin.js:136
+#: assets/js/admin.js:162
 msgid "Translate selected automatically"
 msgstr ""
 
 #. translators: 1: items done, 2: total.
-#: assets/js/admin.js:139
+#: assets/js/admin.js:165
 #, js-format
 msgid "%1$d of %2$d"
 msgstr ""
 
-#: assets/js/admin.js:140
+#: assets/js/admin.js:166
 msgid "Stop"
 msgstr ""
 
-#: assets/js/admin.js:149
-#: assets/js/admin.js:883
+#: assets/js/admin.js:175
+#: assets/js/admin.js:936
 msgid "Name"
 msgstr ""
 
-#: assets/js/admin.js:152
+#: assets/js/admin.js:178
 msgid "Excerpt"
 msgstr ""
 
 #. translators: %s: original text.
-#: assets/js/admin.js:175
-#: assets/js/admin.js:675
+#: assets/js/admin.js:201
+#: assets/js/admin.js:728
 #, js-format
 msgid "Translation of: %s"
 msgstr ""
 
-#: assets/js/admin.js:189
-#: assets/js/admin.js:361
+#: assets/js/admin.js:215
+#: assets/js/admin.js:401
+msgid "Not saved."
+msgstr ""
+
+#: assets/js/admin.js:216
+#: assets/js/admin.js:403
 msgid "Tags or placeholders differ from the original."
 msgstr ""
 
-#: assets/js/admin.js:190
-#: assets/js/admin.js:360
+#: assets/js/admin.js:217
+#: assets/js/admin.js:402
 msgid "The original changed after this was translated."
 msgstr ""
 
-#: assets/js/admin.js:191
+#: assets/js/admin.js:218
 msgid "Still correct"
 msgstr ""
 
-#: assets/js/admin.js:192
+#: assets/js/admin.js:219
 msgid "Automatic, not reviewed"
 msgstr ""
 
-#: assets/js/admin.js:193
+#: assets/js/admin.js:220
 msgid "Confirm"
 msgstr ""
 
 #. translators: %s: suggested translation.
-#: assets/js/admin.js:200
+#: assets/js/admin.js:227
 #, js-format
 msgid "Use “%s”"
 msgstr ""
 
-#: assets/js/admin.js:202
+#: assets/js/admin.js:229
 msgid "Copy original"
 msgstr ""
 
-#: assets/js/admin.js:227
+#: assets/js/admin.js:254
 msgid "All content"
 msgstr ""
 
-#: assets/js/admin.js:231
+#: assets/js/admin.js:258
 msgid "Edit original"
 msgstr ""
 
-#: assets/js/admin.js:232
-#: assets/js/admin.js:532
+#: assets/js/admin.js:259
+#: assets/js/admin.js:584
 msgid "Edit as a page"
 msgstr ""
 
-#: assets/js/admin.js:233
+#: assets/js/admin.js:260
 msgid "View"
 msgstr ""
 
-#: assets/js/admin.js:248
-#: assets/js/admin.js:768
+#: assets/js/admin.js:275
+#: assets/js/admin.js:821
 msgid "All languages"
 msgstr ""
 
-#: assets/js/admin.js:296
-#: assets/js/admin.js:421
-#: assets/js/admin.js:837
-#: assets/js/admin.js:1032
+#: assets/js/admin.js:334
+#: assets/js/admin.js:473
+#: assets/js/admin.js:890
+#: assets/js/admin.js:1085
 msgid "Saved."
 msgstr ""
 
 #. translators: %s: language names.
-#: assets/js/admin.js:321
+#: assets/js/admin.js:360
 #, js-format
 msgid "These translations have their own layout and are edited as a page: %s"
 msgstr ""
 
-#: assets/js/admin.js:326
+#: assets/js/admin.js:365
 msgid "New translations start as drafts. Show them to visitors from the tab of each language."
 msgstr ""
 
-#: assets/js/admin.js:327
-#: assets/js/admin.js:520
+#: assets/js/admin.js:366
+#: assets/js/admin.js:572
 msgid "Save"
 msgstr ""
 
 #. translators: %d: number of sentences.
-#: assets/js/admin.js:454
+#: assets/js/admin.js:506
 #, js-format
 msgid "%d sentence filled in. Review it, then save."
 msgid_plural "%d sentences filled in. Review them, then save."
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/js/admin.js:455
+#: assets/js/admin.js:507
 msgid "Nothing left to translate."
 msgstr ""
 
 #. translators: %d: number of sentences.
-#: assets/js/admin.js:492
+#: assets/js/admin.js:544
 #, js-format
 msgid "%d left"
 msgid_plural "%d left"
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/js/admin.js:493
+#: assets/js/admin.js:545
 msgid "Everything translated"
 msgstr ""
 
-#: assets/js/admin.js:497
-#: assets/js/admin.js:778
+#: assets/js/admin.js:549
+#: assets/js/admin.js:831
 msgid "Only what is left"
 msgstr ""
 
-#: assets/js/admin.js:504
+#: assets/js/admin.js:556
 msgid "Translate the rest automatically"
 msgstr ""
 
-#: assets/js/admin.js:511
-#: assets/js/admin.js:862
-#: assets/js/admin.js:890
+#: assets/js/admin.js:563
+#: assets/js/admin.js:915
+#: assets/js/admin.js:943
 #: assets/js/editor.js:264
 msgid "Visible to visitors"
 msgstr ""
 
-#: assets/js/admin.js:517
+#: assets/js/admin.js:569
 msgid "Saved. Visitors can see this translation."
 msgstr ""
 
-#: assets/js/admin.js:517
+#: assets/js/admin.js:569
 msgid "Saved. Visitors see the original."
 msgstr ""
 
-#: assets/js/admin.js:523
+#: assets/js/admin.js:575
 msgid "The original is not published yet, so visitors cannot see any translation."
 msgstr ""
 
-#: assets/js/admin.js:533
+#: assets/js/admin.js:585
 #: assets/js/editor.js:277
 msgid "Mark as up to date"
 msgstr ""
 
-#: assets/js/admin.js:535
+#: assets/js/admin.js:587
 msgid "Follow the original again"
 msgstr ""
 
-#: assets/js/admin.js:537
+#: assets/js/admin.js:589
 msgid "The layout of the original will replace the layout of this translation. Known sentences are reused, and the current text stays in the history. Continue?"
 msgstr ""
 
-#: assets/js/admin.js:545
+#: assets/js/admin.js:597
 msgid "The original changed after this translation was written. This translation has its own layout, so its text is edited as a page."
 msgstr ""
 
-#: assets/js/admin.js:546
+#: assets/js/admin.js:598
 msgid "This translation has its own layout, so its text is edited as a page."
 msgstr ""
 
-#: assets/js/admin.js:559
+#: assets/js/admin.js:611
 #, js-format
 msgid "Keep tags such as <strong> and placeholders such as %s. Ctrl+Enter goes to the next empty sentence, Ctrl+S saves."
 msgstr ""
 
-#: assets/js/admin.js:567
+#: assets/js/admin.js:620
 msgid "History"
 msgstr ""
 
-#: assets/js/admin.js:576
+#: assets/js/admin.js:629
 msgid "Delete this translation, including its history? The original stays."
 msgstr ""
 
-#: assets/js/admin.js:577
+#: assets/js/admin.js:630
 msgid "Deleted."
 msgstr ""
 
-#: assets/js/admin.js:581
+#: assets/js/admin.js:634
 #: assets/js/editor.js:280
 msgid "Delete this translation"
 msgstr ""
 
-#: assets/js/admin.js:588
+#: assets/js/admin.js:641
 msgid "No earlier versions yet."
 msgstr ""
 
-#: assets/js/admin.js:601
+#: assets/js/admin.js:654
 msgid "Restored."
 msgstr ""
 
-#: assets/js/admin.js:601
+#: assets/js/admin.js:654
 msgid "Restore"
 msgstr ""
 
-#: assets/js/admin.js:612
+#: assets/js/admin.js:665
 msgid "Menus"
 msgstr ""
 
-#: assets/js/admin.js:613
+#: assets/js/admin.js:666
 msgid "Site title and tagline"
 msgstr ""
 
-#: assets/js/admin.js:614
+#: assets/js/admin.js:667
 msgid "Block templates"
 msgstr ""
 
-#: assets/js/admin.js:615
+#: assets/js/admin.js:668
 msgid "Widgets"
 msgstr ""
 
-#: assets/js/admin.js:616
+#: assets/js/admin.js:669
 msgid "Shop"
 msgstr ""
 
-#: assets/js/admin.js:658
+#: assets/js/admin.js:711
 msgid "Saving…"
 msgstr ""
 
-#: assets/js/admin.js:659
+#: assets/js/admin.js:712
 msgid "Saved"
 msgstr ""
 
-#: assets/js/admin.js:660
+#: assets/js/admin.js:713
 msgid "Not saved: keep the same tags and placeholders as the original."
 msgstr ""
 
-#: assets/js/admin.js:661
+#: assets/js/admin.js:714
 msgid "Not saved. Please try again."
 msgstr ""
 
-#: assets/js/admin.js:718
+#: assets/js/admin.js:771
 msgid "Add a language first."
 msgstr ""
 
 #. translators: %d: number of texts.
-#: assets/js/admin.js:737
+#: assets/js/admin.js:790
 #, js-format
 msgid "%d new text found."
 msgid_plural "%d new texts found."
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/js/admin.js:745
+#: assets/js/admin.js:798
 msgid "Translating…"
 msgstr ""
 
-#: assets/js/admin.js:763
+#: assets/js/admin.js:816
 msgid "Menus, widgets, templates, themes and plugins. Texts that WordPress already translates do not need anything here. Texts that a plugin prints with JavaScript cannot be translated here."
 msgstr ""
 
-#: assets/js/admin.js:771
+#: assets/js/admin.js:824
 msgid "Source"
 msgstr ""
 
-#: assets/js/admin.js:774
+#: assets/js/admin.js:827
 msgid "All sources"
 msgstr ""
 
-#: assets/js/admin.js:784
+#: assets/js/admin.js:837
 msgid "Translate this page automatically"
 msgstr ""
 
-#: assets/js/admin.js:785
+#: assets/js/admin.js:838
 msgid "Look for new texts"
 msgstr ""
 
-#: assets/js/admin.js:789
+#: assets/js/admin.js:842
 msgid "No texts here. Use “Look for new texts” to read your theme, plugins, menus and widgets."
 msgstr ""
 
-#: assets/js/admin.js:789
+#: assets/js/admin.js:842
 msgid "No texts here."
 msgstr ""
 
-#: assets/js/admin.js:796
+#: assets/js/admin.js:849
 msgid "Previous"
 msgstr ""
 
 #. translators: 1: current page, 2: number of pages.
-#: assets/js/admin.js:798
+#: assets/js/admin.js:851
 #, js-format
 msgid "Page %1$d of %2$d"
 msgstr ""
 
-#: assets/js/admin.js:799
+#: assets/js/admin.js:852
 msgid "Next"
 msgstr ""
 
-#: assets/js/admin.js:846
+#: assets/js/admin.js:899
 msgid "Addresses such as /it/ need pretty permalinks. Choose any structure other than “Plain” in Settings > Permalinks."
 msgstr ""
 
-#: assets/js/admin.js:847
+#: assets/js/admin.js:900
 msgid "The first language is the one your pages are written in. Every other language gets its own addresses."
 msgstr ""
 
-#: assets/js/admin.js:859
+#: assets/js/admin.js:912
 msgid "Code in the address"
 msgstr ""
 
-#: assets/js/admin.js:860
+#: assets/js/admin.js:913
 msgid "WordPress locale"
 msgstr ""
 
-#: assets/js/admin.js:861
-#: assets/js/admin.js:889
+#: assets/js/admin.js:914
+#: assets/js/admin.js:942
 msgid "Domain"
 msgstr ""
 
-#: assets/js/admin.js:863
+#: assets/js/admin.js:916
 msgid "Actions"
 msgstr ""
 
-#: assets/js/admin.js:887
+#: assets/js/admin.js:940
 #: assets/js/switcher-block.js:41
 msgid "Code"
 msgstr ""
 
-#: assets/js/admin.js:888
+#: assets/js/admin.js:941
 msgid "Locale"
 msgstr ""
 
-#: assets/js/admin.js:890
+#: assets/js/admin.js:943
 msgid "Original language"
 msgstr ""
 
-#: assets/js/admin.js:897
+#: assets/js/admin.js:950
 msgid "Move up"
 msgstr ""
 
-#: assets/js/admin.js:898
+#: assets/js/admin.js:951
 msgid "Move down"
 msgstr ""
 
-#: assets/js/admin.js:899
+#: assets/js/admin.js:952
 msgid "Remove"
 msgstr ""
 
-#: assets/js/admin.js:915
+#: assets/js/admin.js:968
 msgid "Add a language…"
 msgstr ""
 
-#: assets/js/admin.js:917
+#: assets/js/admin.js:970
 msgid "Another language"
 msgstr ""
 
-#: assets/js/admin.js:921
+#: assets/js/admin.js:974
 msgid "Save languages"
 msgstr ""
 
-#: assets/js/admin.js:923
+#: assets/js/admin.js:976
 msgid "Removing a language hides it. Its translations stay in the database and come back if you add the same code again."
 msgstr ""
 
-#: assets/js/admin.js:928
+#: assets/js/admin.js:981
 msgid "Next steps"
 msgstr ""
 
-#: assets/js/admin.js:932
+#: assets/js/admin.js:985
 msgid "Translate your content"
 msgstr ""
 
-#: assets/js/admin.js:933
+#: assets/js/admin.js:986
 msgid "Translate menus, widgets and theme texts"
 msgstr ""
 
-#: assets/js/admin.js:934
+#: assets/js/admin.js:987
 msgid "Show the language switcher"
 msgstr ""
 
-#: assets/js/admin.js:934
+#: assets/js/admin.js:987
 msgid "add the “Language switcher” block, the shortcode [opentranslate_switcher], or a custom menu link whose address is #opentranslate."
 msgstr ""
 
-#: assets/js/admin.js:944
+#: assets/js/admin.js:997
 msgid "languages"
 msgstr ""
 
-#: assets/js/admin.js:945
+#: assets/js/admin.js:998
 msgid "pages and posts"
 msgstr ""
 
-#: assets/js/admin.js:946
+#: assets/js/admin.js:999
 msgid "categories, tags and other terms"
 msgstr ""
 
-#: assets/js/admin.js:947
+#: assets/js/admin.js:1000
 msgid "sentences"
 msgstr ""
 
-#: assets/js/admin.js:948
+#: assets/js/admin.js:1001
 msgid "SEO texts"
 msgstr ""
 
-#: assets/js/admin.js:949
+#: assets/js/admin.js:1002
 msgid "site texts"
 msgstr ""
 
-#: assets/js/admin.js:950
+#: assets/js/admin.js:1003
 msgid "drafts with a translated address only"
 msgstr ""
 
-#: assets/js/admin.js:951
+#: assets/js/admin.js:1004
 msgid "already translated here, left as they are"
 msgstr ""
 
-#: assets/js/admin.js:952
+#: assets/js/admin.js:1005
 msgid "without an original, not imported"
 msgstr ""
 
-#: assets/js/admin.js:953
+#: assets/js/admin.js:1006
 msgid "sentences still to translate"
 msgstr ""
 
-#: assets/js/admin.js:954
+#: assets/js/admin.js:1007
 msgid "SEO texts of pages without a translation, not imported"
 msgstr ""
 
-#: assets/js/admin.js:955
+#: assets/js/admin.js:1008
 msgid "site texts of unknown origin, not imported"
 msgstr ""
 
-#: assets/js/admin.js:956
+#: assets/js/admin.js:1009
 msgid "media, not imported"
 msgstr ""
 
-#: assets/js/admin.js:957
+#: assets/js/admin.js:1010
 msgid "of types that are not translated, not imported"
 msgstr ""
 
-#: assets/js/admin.js:958
+#: assets/js/admin.js:1011
 msgid "errors"
 msgstr ""
 
-#: assets/js/admin.js:975
+#: assets/js/admin.js:1028
 msgid "nothing to import"
 msgstr ""
 
-#: assets/js/admin.js:976
+#: assets/js/admin.js:1029
 msgid "Found"
 msgstr ""
 
-#: assets/js/admin.js:976
+#: assets/js/admin.js:1029
 msgid "Imported"
 msgstr ""
 
-#: assets/js/admin.js:991
+#: assets/js/admin.js:1044
 msgid "Check"
 msgstr ""
 
-#: assets/js/admin.js:991
-#: assets/js/admin.js:1145
+#: assets/js/admin.js:1044
+#: assets/js/admin.js:1198
 msgid "Import"
 msgstr ""
 
-#: assets/js/admin.js:1026
+#: assets/js/admin.js:1079
 msgid "API key"
 msgstr ""
 
-#: assets/js/admin.js:1026
+#: assets/js/admin.js:1079
 msgid "Address of the service"
 msgstr ""
 
-#: assets/js/admin.js:1026
+#: assets/js/admin.js:1079
 msgid "Model"
 msgstr ""
 
-#: assets/js/admin.js:1044
+#: assets/js/admin.js:1097
 msgid "Addresses"
 msgstr ""
 
-#: assets/js/admin.js:1049
+#: assets/js/admin.js:1102
 msgid "Where the language goes"
 msgstr ""
 
-#: assets/js/admin.js:1052
+#: assets/js/admin.js:1105
 msgid "Folder: example.com/it/"
 msgstr ""
 
-#: assets/js/admin.js:1053
+#: assets/js/admin.js:1106
 msgid "Domain or subdomain: it.example.com"
 msgstr ""
 
-#: assets/js/admin.js:1057
+#: assets/js/admin.js:1110
 msgid "Point every domain to this site first, then enter the domains in the Languages screen."
 msgstr ""
 
-#: assets/js/admin.js:1058
+#: assets/js/admin.js:1111
 msgid "Use a folder for the original language too"
 msgstr ""
 
-#: assets/js/admin.js:1060
+#: assets/js/admin.js:1113
 msgid "When a page is not translated"
 msgstr ""
 
-#: assets/js/admin.js:1063
+#: assets/js/admin.js:1116
 msgid "Show the original text"
 msgstr ""
 
-#: assets/js/admin.js:1064
+#: assets/js/admin.js:1117
 msgid "Send visitors to the original page"
 msgstr ""
 
-#: assets/js/admin.js:1068
+#: assets/js/admin.js:1121
 msgid "Keep visitors in their language when they follow links in the text"
 msgstr ""
 
-#: assets/js/admin.js:1069
+#: assets/js/admin.js:1122
 msgid "Offer visitors their own language"
 msgstr ""
 
-#: assets/js/admin.js:1069
+#: assets/js/admin.js:1122
 msgid "Shows a small notice that can be closed. It never redirects."
 msgstr ""
 
-#: assets/js/admin.js:1075
+#: assets/js/admin.js:1128
 msgid "Automatic translation"
 msgstr ""
 
-#: assets/js/admin.js:1081
+#: assets/js/admin.js:1134
 msgid "Service"
 msgstr ""
 
-#: assets/js/admin.js:1082
+#: assets/js/admin.js:1135
 msgid "Optional. The texts you choose to translate are sent to this service, and only when you ask for it."
 msgstr ""
 
-#: assets/js/admin.js:1084
+#: assets/js/admin.js:1137
 msgid "None"
 msgstr ""
 
-#: assets/js/admin.js:1097
+#: assets/js/admin.js:1150
 msgid "Set in wp-config.php."
 msgstr ""
 
-#: assets/js/admin.js:1109
+#: assets/js/admin.js:1162
 msgid "New automatic translations are"
 msgstr ""
 
-#: assets/js/admin.js:1110
+#: assets/js/admin.js:1163
 msgid "On pages that visitors already see, automatic texts wait as suggestions."
 msgstr ""
 
-#: assets/js/admin.js:1113
+#: assets/js/admin.js:1166
 msgid "Drafts, until someone reviews them"
 msgstr ""
 
-#: assets/js/admin.js:1114
+#: assets/js/admin.js:1167
 msgid "Published at once"
 msgstr ""
 
-#: assets/js/admin.js:1121
+#: assets/js/admin.js:1174
 msgid "Notes for the translator"
 msgstr ""
 
-#: assets/js/admin.js:1122
+#: assets/js/admin.js:1175
 msgid "Tone, form of address, names that must not be translated. Used by AI services."
 msgstr ""
 
-#: assets/js/admin.js:1131
+#: assets/js/admin.js:1184
 msgid "What can be translated"
 msgstr ""
 
-#: assets/js/admin.js:1132
+#: assets/js/admin.js:1185
 msgid "Extra custom fields"
 msgstr ""
 
-#: assets/js/admin.js:1132
+#: assets/js/admin.js:1185
 msgid "One name per line. Common SEO and shop fields are already included."
 msgstr ""
 
-#: assets/js/admin.js:1137
+#: assets/js/admin.js:1190
 msgid "Your data"
 msgstr ""
 
-#: assets/js/admin.js:1138
+#: assets/js/admin.js:1191
 msgid "Delete all translations when the plugin is deleted"
 msgstr ""
 
-#: assets/js/admin.js:1138
+#: assets/js/admin.js:1191
 msgid "This cannot be undone. Leave it off to keep your work."
 msgstr ""
 
-#: assets/js/admin.js:1140
+#: assets/js/admin.js:1193
 msgid "Save settings"
 msgstr ""
 
-#: assets/js/admin.js:1146
+#: assets/js/admin.js:1199
 msgid "Translations made with these plugins were found. Importing copies them and changes nothing in the other plugin. Translations you already have are not replaced."
 msgstr ""
 
-#: assets/js/admin.js:1154
+#: assets/js/admin.js:1207
 msgid "This content cannot be translated, or you are not allowed to translate it."
 msgstr ""
 
