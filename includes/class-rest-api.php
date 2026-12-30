@@ -83,6 +83,19 @@ class Rest_Api {
 	}
 
 	/**
+	 * Keeps "refused" an object in JSON: paths can be numbers.
+	 *
+	 * @param array|\WP_Error $view Result of a source.
+	 * @return array|\WP_Error
+	 */
+	private static function for_json( $view ) {
+		if ( is_array( $view ) && isset( $view['refused'] ) ) {
+			$view['refused'] = (object) $view['refused'];
+		}
+		return $view;
+	}
+
+	/**
 	 * Languages an object can be translated into.
 	 *
 	 * @param string $type Object type, or key of a source.
@@ -173,7 +186,7 @@ class Rest_Api {
 	public function save( $r ) {
 		$sources = Plugin::get( 'sources' );
 		if ( $sources->is_source( $r['type'] ) ) {
-			return $sources->save( $r['type'], (int) $r['id'], $r['lang'], (array) $r['rows'] );
+			return self::for_json( $sources->save( $r['type'], (int) $r['id'], $r['lang'], (array) $r['rows'] ) );
 		}
 		return Plugin::get( 'linked' )->save( $r['type'], (int) $r['id'], $r['lang'], $this->limit_status( $r['type'], (int) $r['id'], (array) $r->get_json_params() ) );
 	}

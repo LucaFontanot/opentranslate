@@ -171,7 +171,7 @@ class Machine {
 					// Themes can print a text inside an attribute.
 					$text = str_replace( '"', '”', $text );
 				}
-				if ( '' !== $text && self::has_same_markup( $batch[ $hash ], $text ) ) {
+				if ( '' !== $text && self::has_same_markup( $batch[ $hash ], $text ) && self::has_same_shortcodes( $batch[ $hash ], $text ) ) {
 					$done[ $hash ] = $text;
 					$learn[]       = array( $batch[ $hash ], $text, true );
 				}
@@ -384,6 +384,26 @@ class Machine {
 	 */
 	public static function has_same_markup( $source, $target ) {
 		return self::is_faithful( $source, $target ) && self::attributes( $source ) === self::attributes( $target );
+	}
+
+	/**
+	 * Whether the registered shortcodes of a text are the same with all their attributes. People may
+	 * translate attributes, a service may not: one of them can be the address of a file.
+	 *
+	 * @param string $source Original.
+	 * @param string $target Translation.
+	 * @return bool
+	 */
+	public static function has_same_shortcodes( $source, $target ) {
+		$list = static function ( $text ) {
+			if ( false === strpos( $text, '[' ) ) {
+				return array();
+			}
+			preg_match_all( '~' . self::shortcodes() . '~', $text, $m );
+			sort( $m[0] );
+			return $m[0];
+		};
+		return $list( $source ) === $list( $target );
 	}
 
 	/**

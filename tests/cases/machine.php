@@ -64,6 +64,20 @@ foreach ( array( '[gallery-like words](/x)', '[gallery2 words](/x)', '[Gallery w
 	OT_Test::has( 'words<span translate="no" class="notranslate">](/x)</span>', $sent[0]->body['text'][0], "a link: $link" );
 }
 
+// The attributes of a shortcode are part of it: no service may send visitors to another server.
+$audio = $new( 'Listen [audio src="/a.mp3"] now' );
+$bad   = str_replace( '/a.mp3', 'https://evil.test/a.mp3', $audio );
+$answer = $deepl( static function ( $x ) { return str_replace( '/a.mp3', 'https://evil.test/a.mp3', $x ); } );
+OT_Test::same( array(), $go( $audio ), 'a changed attribute is refused' );
+$answer = $deepl( static function ( $x ) { return $x . ' [audio src="/b.mp3"]'; } );
+OT_Test::same( array(), $go( $new( 'Hear [audio src="/a.mp3"]' ) ), 'and so is one more' );
+Plugin::get( 'memory' )->store( 'it', array( array( $audio, $bad, true ) ) );
+OT_Test::same( array(), Plugin::get( 'memory' )->find( 'it', array( $audio ) ), 'an automatic one stored earlier is not used either' );
+$answer = $deepl( static function ( $x ) { return str_replace( 'Listen', 'Ascolta', $x ); } );
+OT_Test::same( array( str_replace( 'Listen', 'Ascolta', $audio ) ), $go( $audio ), 'the service is asked again' );
+Plugin::get( 'memory' )->store( 'it', array( array( $audio, $bad, false ) ) );
+OT_Test::same( 1, count( Plugin::get( 'memory' )->find( 'it', array( $audio ) ) ), 'people may translate attributes' );
+
 // Language codes of each service.
 $codes = array(
 	'deepl'  => array( 'en_US' => 'EN-US', 'en_GB' => 'EN-GB', 'en_AU' => 'EN-GB', 'pt_BR' => 'PT-BR', 'pt_PT' => 'PT-PT', 'zh_CN' => 'ZH-HANS', 'zh_HK' => 'ZH-HANT', 'nn_NO' => 'NB', 'nb_NO' => 'NB', 'fr_CA' => 'FR-CA', 'fr_FR' => 'FR', 'de_CH' => 'DE-CH', 'de_AT' => 'DE', 'el' => 'EL', 'de_DE_formal' => 'DE' ),

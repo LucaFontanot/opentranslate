@@ -184,6 +184,35 @@ $memory->follow_default( $row( 'de', 'de_DE' ), $row( 'en', 'en_US' ) );
 OT_Test::same( array( 'Pratico', 'Cellulare' ), array( API::find_translations( 'it', array( $same ) )[0]['text'], API::find_translations( 'it', array( $same ), 'de' )[0]['text'] ), 'and go back' );
 OT_Test::ok( has_action( 'update_option_' . Languages::OPTION, array( $memory, 'follow_default' ) ), 'done when the list of languages is saved' );
 
+// It is interrupted at each of its writes. Whoever needs the memory next finishes it.
+$put = array();
+for ( $i = 0; $i < 1100; $i++ ) { $put[] = array( "Row $i $u", "Riga $i", false ); }
+foreach ( array( 1, 2, 3, 4 ) as $kill ) {
+	$memory->store( 'it', $put );
+	$memory->store( 'it', array( array( "Row 7 $u", 'Zeile', false ) ), 'de' );
+	$n    = 0;
+	$stop = static function ( $sql ) use ( &$n, $kill ) { if ( preg_match( '/^UPDATE.*_memory/', $sql ) && $kill === ++$n ) { throw new RuntimeException( 'killed' ); } return $sql; };
+	add_filter( 'query', $stop );
+	try { $memory->follow_default( $row( 'en', 'en_US' ), $row( 'de', 'de_DE' ) ); } catch ( RuntimeException $e ) { unset( $e ); }
+	remove_filter( 'query', $stop );
+	$other = new OpenTranslate\Memory();
+	$found = $other->find( 'it', array_column( $put, 0 ) );
+	OT_Test::same( array( array( Segmenter::hash( "Row 7 $u" ) ), 'Zeile' ), array( array_keys( $found ), $found[ Segmenter::hash( "Row 7 $u" ) ]['t'] ?? '' ), "interrupted at write $kill: no English text answers as German" );
+	OT_Test::same( false, get_option( 'opentranslate_refile' ), 'and nothing is left to do' );
+	$memory->follow_default( $row( 'de', 'de_DE' ), $row( 'en', 'en_US' ) );
+	OT_Test::same( array( 1100, 'Riga 7' ), array( count( $memory->find( 'it', array_column( $put, 0 ) ) ), $memory->find( 'it', array( "Row 7 $u" ) )[ Segmenter::hash( "Row 7 $u" ) ]['t'] ), 'and back, complete' );
+}
+// The database refuses: nothing answers until it is done.
+$stop = static function ( $sql ) { return preg_match( '/^UPDATE.*_memory/', $sql ) ? 'UPDATE nothing_like_this SET x = 1' : $sql; };
+add_filter( 'query', $stop );
+$quiet = $wpdb->suppress_errors( true );
+$memory->follow_default( $row( 'en', 'en_US' ), $row( 'de', 'de_DE' ) );
+OT_Test::same( array(), $memory->find( 'it', array( "Row 9 $u" ) ), 'a memory that is half filed does not answer' );
+remove_filter( 'query', $stop );
+$wpdb->suppress_errors( $quiet );
+$memory->follow_default( $row( 'de', 'de_DE' ), $row( 'en', 'en_US' ) );
+OT_Test::same( 1100, count( $memory->find( 'it', array_column( $put, 0 ) ) ), 'two changes are done one after the other' );
+
 /* Machine translation. No service is called. */
 $sent    = array();
 $service = static function ( $list ) use ( &$sent ) {
@@ -231,6 +260,50 @@ foreach ( array( '<img src="https://evil.test/x.png">', '<img src="//evil.test/x
 }
 $r = $sources->save( 'sample', 11, 'de', array( $one( 'intro', $pic, '<p class="image">Neu <img src="/a.png" alt="Bild"> <a href="https://example.test/">x</a></p>' ) ) );
 OT_Test::same( array( array(), 1 ), array( $r['refused'], $r['saved'] ), 'what the original loads may stay, and links are links' );
+foreach ( array( '<p data-src="https:evil.test/x">x</p>', '<img src="https:evil.test/x">', "<p data-src=\"ht\ntps:evil.test/x\">x</p>", '<p data-bg="ftp:evil.test">x</p>' ) as $bad ) {
+	OT_Test::same( array( 'intro' ), array_keys( $sources->save( 'sample', 11, 'de', array( $one( 'intro', $pic, "<p>Neu</p>$bad" ) ) )['refused'] ), 'an address without slashes: ' . wp_json_encode( $bad ) );
+}
+OT_Test::same( array(), $sources->save( 'sample', 11, 'de', array( $one( 'intro', $pic, '<p data-caption="Foto: Rom, 12:30" class="md:flex" style="color:red">x</p>' ) ) )['refused'], 'a colon is not an address' );
+
+/* What the filter empties is not a wish to delete. */
+$reset();
+$sources->save( 'sample', 11, 'it', array( $one( 'fields.0.label', "Your name $u", 'Il tuo nome' ) ) );
+foreach ( array( '<nome>', "\xff\xfe" ) as $bad ) {
+	$r = $sources->save( 'sample', 11, 'it', array( $one( 'fields.0.label', "Your name $u", $bad ) ) );
+	OT_Test::same( array( array( 'fields.0.label' ), 0, 'Il tuo nome' ), array( array_keys( $r['refused'] ), $r['saved'], array_column( $r['rows'], 'target', 'key' )['fields.0.label'] ), 'the stored translation stays' );
+}
+OT_Test::same( 1, $sources->save( 'sample', 11, 'it', array( $one( 'fields.0.label', "Your name $u", ' ' ) ) )['saved'], 'an empty text still removes it' );
+
+/* A changed plain original keeps its work under its own text. */
+$sources->save( 'sample', 11, 'it', array( $one( 'title', "Terms & rules <18 $u", 'Termini & regole <18' ), $one( 'title', "<b>Old</b> $u", '<b onclick="x">Vecchio</b>' ) ) );
+OT_Test::same( array( 'Termini & regole <18', '<b>Vecchio</b>' ), array_map( static function ( $t ) use ( $memory ) { return array_column( $memory->find( 'it', array( $t ) ), 't' )[0] ?? null; }, array( "Terms & rules <18 $u", "<b>Old</b> $u" ) ), 'plain stays plain, HTML is filtered' );
+
+/* Nothing is paid for that the memory will not keep. */
+$change( 'title', "Dear {name} hi $u" );
+$memory->store( 'it', array( array( "Dear {name} hi $u", 'Caro cliente', false ) ) );
+API::machine_translate( 11, 'it', 'sample' );
+$sent = array();
+$r    = $sources->machine( 'sample', 11, 'it', true );
+OT_Test::same( array( array(), 2 ), array( $sent, $r['held'] ), 'no second call, and only what waits as a suggestion is counted' );
+OT_Test::same( 2, count( array_filter( array_column( $r['rows'], 'suggestion' ) ) ), 'as many as there are' );
+$change( 'intro', null );
+$change( 'fields.0.label', null );
+$r = $sources->machine( 'sample', 11, 'it', true );
+OT_Test::same( array( 0, array() ), array( $r['held'], $sent ), 'nothing can be done' );
+OT_Test::has( 'by hand', $r['warning'], 'and people are told' );
+
+/* Paths may have any name. */
+$start2 = get_option( 'ot_sample' );
+$odd    = $start2;
+$odd[11]['texts'] = array( 'x' => array( 'text' => "Odd $u", 'label' => '', 'html' => false ) );
+$odd[11]['texts'] = array( $odd[11]['texts']['x'], array( 'text' => "Odder $u", 'label' => '', 'html' => false ) );
+update_option( 'ot_sample', $odd, false );
+$rest = new OpenTranslate\Rest_Api();
+$ask2 = new WP_REST_Request( 'POST' );
+$ask2->set_url_params( array( 'type' => 'sample', 'id' => 11, 'lang' => 'it' ) );
+$ask2->set_body_params( array( 'rows' => array( $one( '0', "Odd $u", 'FORBIDDEN' ) ) ) );
+OT_Test::has( '"refused":{"0":', (string) wp_json_encode( $rest->save( $ask2 ) ), 'refused is an object in JSON' );
+update_option( 'ot_sample', $start2, false );
 
 /* Proposals have the markup of the original. */
 foreach ( array( "Hi {field:email} $u" => 'Ciao {field:Email}', "Hey {field:email} $u" => 'Ehi', "Plain $u" => 'Piano <img src="https://evil.test/x.png">', "Name $u" => 'Nome {field:email}' ) as $phrase => $bad ) {
@@ -369,6 +442,14 @@ if ( function_exists( 'wp_register_ability' ) ) {
 	$o   = array( 'id' => 11, 'object_type' => 'sample' );
 	$r   = $run( 'find-content', array( 'name' => 'sample', 'todo' => 'de', 'search' => 'Contact' ) );
 	OT_Test::same( array( 1, 11, 'sample', array( 'state' => 'missing' ) ), array( $r['total'], $r['items'][0]['id'] ?? 0, $r['items'][0]['object_type'] ?? '', $r['items'][0]['translations']->de ?? '' ), 'tool: find' );
+	OT_Test::same( false, $r['partial'] ?? null, 'tool: everything was looked at' );
+	$many = array();
+	for ( $i = 1; $i <= 700; $i++ ) { $many[ $i ] = array( 'title' => "Many $i", 'lang' => 'en', 'texts' => array( 'a' => array( 'text' => 'A', 'label' => '', 'html' => false ) ), 'done' => $i <= 500 ? array( 'de' => array( 'a' => array( 'text' => 'B', 'of' => 'A' ) ) ) : array() ); }
+	update_option( 'ot_sample', $many, false );
+	$r = $run( 'find-content', array( 'name' => 'sample', 'todo' => 'de' ) );
+	OT_Test::same( array( 0, true ), array( $r['total'], $r['partial'] ), 'tool: nothing found is not nothing left' );
+	OT_Test::has( 'first 500', $r['note'] ?? '', 'tool: and it says so' );
+	$reset();
 	OT_Test::has( 'sample', $run( 'find-content', array( 'name' => 'nothing' ) )->get_error_message(), 'tool: names of the sources' );
 	OT_Test::same( 4, count( $run( 'find-content', array( 'name' => 'sample' ), 'trans1' )['items'] ), 'tool: only what the user may translate' );
 	$r = $run( 'get-content', $o + array( 'language' => 'en' ) );

@@ -49,7 +49,7 @@ if ( class_exists( API::class ) ) {
 | `find_translations( $lang, $texts, $from = '' )` | Looks in the memory only. Same keys, for the texts it knows: `text`, and `machine` (not reviewed by a person) |
 | `remember( $lang, $pairs, $from = '', $machine = false )` | Teaches the memory a list of `source` and `target` |
 
-The last three work between any two languages of the site. `$from` is the language of the texts, and the default language when it is empty. Pairs of different languages never mix. `translate_texts()` and `find_translations()` only return translations with the same tags, attributes and placeholders as the text. `translate_texts()` and `remember()` need the capability `opentranslate_translate`.
+The last three work between any two languages of the site. `$from` is the language of the texts, and the default language when it is empty. Pairs of different languages never mix. `translate_texts()` and `find_translations()` only return translations with the same tags, attributes and placeholders as the text. Automatic ones also have the same registered shortcodes, attributes included. `translate_texts()` and `remember()` need the capability `opentranslate_translate`.
 
 `$type` is `post` (the default, for every post type), `term`, or the key of a source. The original is the post itself: change it with `wp_update_post()`, which always writes the default language, whatever the current one is. Linked translations follow it at once, and new sentences wait to be translated. Methods that write check the current user. Methods that read do not, like `get_post()`. All fields are described in [class-api.php](../includes/class-api.php).
 
@@ -85,7 +85,7 @@ The action fires once, when somebody needs the sources: in the admin screens, in
 
 Set `'live' => false` if visitors do not see at once what `save` stores, because it waits in a draft. Without it, automatic translations are not saved on their own: they wait as suggestions, unless the settings say to publish them.
 
-Texts are not trusted in either direction. Plain texts lose their tags, HTML ones go through `wp_kses_post()`, whoever wrote them. A translated HTML text that loads something its original does not load, such as another image, is refused. If you run shortcodes or your own tags on the texts, refuse in `save` those that the original does not have. Escape them on output as always. A callback that throws or answers with nonsense is an error of that object: the rest of the screen works, and the reason goes to the debug log.
+Texts are not trusted in either direction. Plain texts lose their tags, HTML ones go through `wp_kses_post()`, whoever wrote them. In a plain text, everything that looks like a tag is lost, also in originals: "Write to <info@example.com> now" becomes "Write to  now". A translation of which nothing is left is refused, and the stored one stays. So is a translated HTML text that loads something its original does not load, such as another image. New links are not refused, because nothing is loaded until somebody follows them: compare them in `save` if they matter to you. If you run shortcodes or your own tags on the texts, refuse in `save` those that the original does not have. Escape them on output as always. A callback that throws or answers with nonsense is an error of that object: the rest of the screen works, and the reason goes to the debug log.
 
 With a source, these methods differ:
 
@@ -95,7 +95,7 @@ With a source, these methods differ:
 | `get_translation()` | `id`, `type`, `lang`, `texts` (by path, only the translated ones), `pending` (number of texts left) and `source_hash`. `null` when nothing is translated |
 | `get_status()` | Every language but the one of the object, with `state` only |
 | `get_sentences()` | `key` is the path. Also `label` and `html` |
-| `save_translation()` | Takes `sentences`, `machine` and `source_hash`. Each sentence needs its `source`, unless `source_hash` is there. A text whose original changed is not saved, and comes back in `rejected`; one that is refused comes back in `refused` (path => reason). If all are refused, the answer is the error `opentranslate_refused`, with `paths` in its data |
+| `save_translation()` | Takes `sentences`, `machine` and `source_hash`. Each sentence needs its `source`, exactly as `get_sentences()` gives it, unless `source_hash` is there. A text whose original changed is not saved, and comes back in `rejected`; one that is refused comes back in `refused` (path => reason). If all are refused, the answer is the error `opentranslate_refused`, with `paths` in its data |
 | `machine_translate()` | The same as `get_translation()`, with `warning` |
 | `get_url()`, `delete_translation()` | An empty text, and the error `opentranslate_unsupported` |
 

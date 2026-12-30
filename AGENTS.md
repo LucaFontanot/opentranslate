@@ -36,7 +36,7 @@ Design and reasons: `docs/DESIGN.md`. User documentation: `readme.txt`, and `REA
 - `API` is public: do not rename or remove its methods, fields or error codes. Inside the plugin, use the modules.
 - A REST request that names a language (`?lang=`) never changes the original.
 - Texts of a source stay in the plugin that owns them; only the memory keeps a copy of the pairs. Every call to its callbacks goes through `Sources::call()`, which turns exceptions into errors, and what comes back is checked and filtered. Nothing in the code names a plugin that registers sources, and posts and terms never ask for them.
-- The memory never mixes languages: rows from the default language have the plain hash of the sentence, rows from another one a hash with its code (`Memory::key()`). Always pass `$from` when the original can be in another language.
+- The memory never mixes languages: rows from the default language have the plain hash of the sentence, rows from another one a hash with its code (`Memory::key()`). Always pass `$from` when the original can be in another language. A change of the default language refiles the rows; the option `opentranslate_refile` holds what is not finished, and the memory answers nothing until it is.
 - No runtime dependency, no JavaScript build step, no paid tier.
 
 ## 3. Map

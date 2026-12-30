@@ -569,6 +569,7 @@ class Sources {
 		$pairs    = array();
 		$lost     = array();
 		$rejected = array();
+		$emptied  = array();
 		foreach ( $rows as $row ) {
 			if ( ! is_array( $row ) || ! is_scalar( $row['key'] ?? '' ) || ! is_string( $row['source'] ?? '' ) || ! is_string( $row['target'] ?? null ) ) {
 				continue;
@@ -585,16 +586,20 @@ class Sources {
 				$targets[ $one ] = trim( self::clean( $row['target'], $texts[ $one ]['html'] ) );
 				$sources[ $one ] = $texts[ $one ]['raw'];
 				$pairs[ $one ]   = array( $texts[ $one ]['text'], $targets[ $one ], ! empty( $row['machine'] ) );
+				$emptied[ $one ] = '' === $targets[ $one ] && '' !== trim( $row['target'] );
 			}
 			if ( ! $found ) {
 				$rejected[] = '' !== $path ? $path : $sent;
 				// The memory keeps the work, the screen reports it.
-				$lost[] = array( self::clean( $sent, true ), trim( self::clean( $row['target'], true ) ), ! empty( $row['machine'] ) );
+				$lost[] = array( self::clean( $sent, self::strip( $sent ) !== $sent ), trim( self::clean( $row['target'], self::strip( $row['target'] ) !== $row['target'] ) ), ! empty( $row['machine'] ) );
 			}
 		}
 		$refused = array();
 		foreach ( $targets as $path => $target ) {
-			if ( $texts[ $path ]['html'] && self::loads_more( $texts[ $path ]['text'], $target ) ) {
+			if ( $emptied[ $path ] ) {
+				// Not a wish to remove the translation.
+				$refused[ $path ] = __( 'Nothing is left of it without the tags that this text cannot have.', 'opentranslate' );
+			} elseif ( $texts[ $path ]['html'] && self::loads_more( $texts[ $path ]['text'], $target ) ) {
 				$refused[ $path ] = __( 'It adds an image or other content that is loaded from an address, which the original does not have.', 'opentranslate' );
 			}
 		}
@@ -696,8 +701,9 @@ class Sources {
 					if ( in_array( $name, array( 'alt', 'title', 'aria-label', 'cite' ), true ) || ( $is_link && 'href' === $name ) ) {
 						continue;
 					}
-					// Scripts for lazy loading read addresses from attributes with any name.
-					if ( in_array( $name, array( 'src', 'srcset', 'poster', 'data', 'background', 'href', 'xlink:href' ), true ) || preg_match( '~//|\\\\|(?:url|image|image-set)\s*\(~i', $value ) ) {
+					// Scripts for lazy loading read addresses from attributes with any name. Browsers accept
+					// "https:example.com", and ignore tabs and new lines inside an address.
+					if ( in_array( $name, array( 'src', 'srcset', 'poster', 'data', 'background', 'href', 'xlink:href' ), true ) || preg_match( '~//|\\\\|(?:url|image|image-set)\s*\(~i', $value ) || ( ! in_array( $name, array( 'class', 'id', 'style' ), true ) && preg_match( '~[a-z][a-z0-9+.-]*:\S~i', (string) preg_replace( '~[\t\r\n]~', '', $value ) ) ) ) {
 						$list[] = $name . '=' . $value;
 					}
 				}
@@ -736,6 +742,20 @@ class Sources {
 				$texts[ $row['key'] ] = $row['source'];
 			}
 		}
+		// Visitors would see it before anyone has read it. The memory offers it in the Segments view.
+		$is_held = $save && $this->get( $key )['live'] && 'publish' !== Plugin::setting( 'machine_status' );
+		$by_hand = false;
+		if ( $is_held && $texts ) {
+			// The memory never replaces the words of a person. If those do not fit, there is nothing to buy.
+			$known = Plugin::get( 'memory' )->find( $lang, $texts, $from );
+			foreach ( $texts as $path => $text ) {
+				$hit = $known[ Segmenter::hash( $text ) ] ?? null;
+				if ( $hit && ! $hit['m'] && ! Machine::has_same_markup( $text, $hit['t'] ) ) {
+					$by_hand = true;
+					unset( $texts[ $path ] );
+				}
+			}
+		}
 		$machine        = Plugin::get( 'machine' );
 		$machine->error = null;
 		$done           = $texts ? $machine->translate( $lang, $texts, $from, true ) : array();
@@ -759,11 +779,18 @@ class Sources {
 				'warning'      => $warning,
 			);
 		}
-		if ( $this->get( $key )['live'] && 'publish' !== Plugin::setting( 'machine_status' ) ) {
-			// Visitors would see it before anyone has read it. The memory offers it in the Segments view.
+		if ( $is_held ) {
+			$view = $this->view( $key, $id, $lang );
+			if ( is_wp_error( $view ) ) {
+				return $view;
+			}
+			$held = count( array_filter( array_column( $view['rows'], 'suggestion' ), 'strlen' ) );
+			if ( $by_hand ) {
+				$warning = trim( __( 'Some sentences have to be translated by hand: their known translation lacks tags or placeholders of the original.', 'opentranslate' ) . ' ' . $warning );
+			}
 			return $view + array(
-				'held'    => count( $done ),
-				'warning' => $done ? __( 'Nothing was changed, because visitors would see it at once. The automatic texts wait there as suggestions, sentence by sentence.', 'opentranslate' ) : $warning,
+				'held'    => $held,
+				'warning' => $held ? __( 'Nothing was changed, because visitors would see it at once. The automatic texts wait there as suggestions, sentence by sentence.', 'opentranslate' ) . ( $warning ? ' ' . $warning : '' ) : $warning,
 			);
 		}
 		$saved = $this->save( $key, $id, $lang, $rows );

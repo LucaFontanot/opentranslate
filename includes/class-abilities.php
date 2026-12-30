@@ -319,11 +319,16 @@ class Abilities {
 				'translations' => (object) API::item_status( $item ),
 			);
 		}
-		return array(
-			'items' => $items,
-			'total' => $found['total'],
-			'pages' => (int) ceil( $found['total'] / Sources::PER_PAGE ),
+		$answer = array(
+			'items'   => $items,
+			'total'   => $found['total'],
+			'pages'   => (int) ceil( $found['total'] / Sources::PER_PAGE ),
+			'partial' => $found['partial'],
 		);
+		if ( $found['partial'] ) {
+			$answer['note'] = 'Only the first ' . Sources::LIMIT . ' items were checked, so more can be left to do. Use search, or leave out todo and go through all pages.';
+		}
+		return $answer;
 	}
 
 	/**

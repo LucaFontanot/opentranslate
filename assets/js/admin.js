@@ -46,11 +46,14 @@
 		}, [ dirty ] );
 	}
 
+	/** A value of an object by a key that others chose: "toString" is a key like any other. */
+	const pick = ( object, key ) => ( object && Object.prototype.hasOwnProperty.call( object, key ) ? object[ key ] : undefined );
+
 	/** Changes typed while a request was running: everything that is not what was sent. */
-	const keepNewer = ( edits, sent ) => Object.fromEntries( Object.entries( edits ).filter( ( [ key, value ] ) => value !== sent[ key ] ) );
+	const keepNewer = ( edits, sent ) => Object.fromEntries( Object.entries( edits ).filter( ( [ key, value ] ) => value !== pick( sent, key ) ) );
 
 	/** What was sent without the sentences that were refused: those stay on screen as unsaved. */
-	const accepted = ( sent, refused ) => Object.fromEntries( Object.entries( sent ).filter( ( [ key ] ) => ! ( key in ( refused || {} ) ) ) );
+	const accepted = ( sent, refused ) => Object.fromEntries( Object.entries( sent ).filter( ( [ key ] ) => pick( refused, key ) === undefined ) );
 
 	/** What to say when the plugin that owns the content refused some sentences. */
 	const refusedText = ( count, saved ) =>
@@ -73,16 +76,19 @@
 		);
 	}
 
-	/** The start of a registered shortcode. Its name ends where it ends for WordPress. */
-	const shortcode = cfg.codes && cfg.codes.length ? new RegExp( '^/?(?:' + cfg.codes.map( ( name ) => name.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' ) ).join( '|' ) + ')(?![\\w-])' ) : /^(?!)/;
+	/** Registered shortcodes with their attributes. The name ends where it ends for WordPress. */
+	const shortcodes = cfg.codes && cfg.codes.length ? new RegExp( '\\[/?(?:' + cfg.codes.map( ( name ) => name.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' ) ).join( '|' ) + ')(?![\\w-])[^\\]]*\\]', 'g' ) : /(?!)/g;
 
 	/** Tags, placeholders and shortcodes that a translation has to keep. */
 	function signature( text ) {
+		const codes = text.match( shortcodes ) || [];
+		text = text.replace( shortcodes, ' ' );
 		// A link such as [our terms](/terms) is no shortcode: its words are translated, its address is not.
 		const links = [];
-		text = text.replace( /\[([^[\]]+)\]\(([^()\s]+)\)/g, ( all, words, address ) => ( shortcode.test( words ) ? all : links.push( '](' + address + ')' ) && words ) );
+		text = text.replace( /\[([^[\]]+)\]\(([^()\s]+)\)/g, ( all, words, address ) => links.push( '](' + address + ')' ) && words );
 		return links.concat( text.match( /<\/?[a-z][a-z0-9]*|%(?:\d+\$)?[sdf]|\[\/?[a-z][a-z0-9_-]*|\{\{?[a-z0-9_]+(?::[a-z0-9_.-]+)?\}?\}/gi ) || [] )
 			.map( ( s ) => ( s[ 0 ] === '{' ? s : s.toLowerCase() ) )
+			.concat( codes )
 			.sort()
 			.join( ' ' );
 	}
@@ -112,13 +118,13 @@
 			setNotice( '' );
 			stop.current = false;
 			let done = 0;
-			let refused = 0;
+			let seen = 0;
 			let warning = '';
 			for ( const row of rows ) {
 				if ( stop.current ) {
 					break;
 				}
-				setRun( { done: done + refused, total: rows.length } );
+				setRun( { done: seen, total: rows.length } );
 				const path = '/' + row.dataset.type + '/' + row.dataset.id;
 				try {
 					const result = await api( path + '/' + lang + '/machine', { save: true } );
@@ -127,9 +133,9 @@
 					const chip = chipOf( row );
 					chip.className = 'ot-chip is-' + tab.state;
 					chip.textContent = tab.label;
-					if ( result.saved === 0 && Object.keys( result.refused ).length ) {
-						refused++;
-					} else {
+					seen++;
+					// Neither what waits as a suggestion nor what was refused is translated.
+					if ( result.held === undefined && ! ( result.saved === 0 && Object.keys( result.refused ).length ) ) {
 						done++;
 					}
 				} catch ( error ) {
@@ -138,12 +144,10 @@
 				}
 			}
 			setRun( null );
-			if ( done || refused ) {
+			if ( seen === rows.length ) {
 				/* translators: %d: number of items. */
-				const text = sprintf( _n( '%d item translated.', '%d items translated.', done, 'opentranslate' ), done );
-				if ( done + refused === rows.length ) {
-					setNotice( warning ? text + ' ' + warning : text, warning ? 'warning' : 'success' );
-				}
+				const text = done ? sprintf( _n( '%d item translated.', '%d items translated.', done, 'opentranslate' ), done ) : '';
+				setNotice( [ text, warning ].filter( Boolean ).join( ' ' ) || __( 'Nothing left to translate.', 'opentranslate' ), warning ? 'warning' : done ? 'success' : 'info' );
 			}
 		};
 		return h(
@@ -380,10 +384,10 @@
 						targets
 							.filter( ( l ) => item.cells[ l.code ] )
 							.map( ( l ) => {
-								const own = ( edits[ l.code ] || {} )[ item.key ];
+								const own = pick( edits[ l.code ], item.key );
 								const text = own === undefined ? item.cells[ l.code ].target : own;
 								const id = 'ot-' + l.code + '-' + item.key;
-								const reason = ( refused[ l.code ] || {} )[ item.key ];
+								const reason = pick( refused[ l.code ], item.key );
 								return h(
 									'div',
 									{ key: l.code, className: 'ot-cell' },
@@ -460,7 +464,7 @@
 			act( 'load', api( path ).then( ( data ) => open( data ) ) );
 		}, [] );
 
-		const valueOf = useCallback( ( row ) => edits[ row.key ] || { target: row.target, machine: row.machine, stale: row.stale }, [ edits ] );
+		const valueOf = useCallback( ( row ) => pick( edits, row.key ) || { target: row.target, machine: row.machine, stale: row.stale }, [ edits ] );
 		const change = ( key, target, machine ) => {
 			setEdits( ( old ) => ( { ...old, [ key ]: { target, machine } } ) );
 			setRefused( ( old ) => ( { ...old, [ key ]: '' } ) );
@@ -496,12 +500,12 @@
 				api( path + '/machine', { save: false } ).then( ( data ) => {
 					const found = {};
 					view.rows.forEach( ( row ) => {
-						if ( valueOf( row ).target === '' && data.translations[ row.key ] ) {
+						if ( valueOf( row ).target === '' && pick( data.translations, row.key ) ) {
 							found[ row.key ] = { target: data.translations[ row.key ], machine: true };
 						}
 					} );
 					// Never over something typed while waiting.
-					setEdits( ( old ) => ( { ...old, ...Object.fromEntries( Object.entries( found ).filter( ( [ key ] ) => ! old[ key ] || old[ key ].target === '' ) ) } ) );
+					setEdits( ( old ) => ( { ...old, ...Object.fromEntries( Object.entries( found ).filter( ( [ key ] ) => ! pick( old, key ) || old[ key ].target === '' ) ) } ) );
 					const count = Object.keys( found ).length;
 					setNotice(
 						count
@@ -609,7 +613,7 @@
 					h( 'input', { id: 'ot-slug', type: 'text', value: slug === null ? view.slug.target : slug, placeholder: view.slug.source, onChange: ( event ) => setSlug( event.target.value ) } )
 				),
 			rows.map( ( row ) =>
-				h( Row, { key: row.key, row, value: valueOf( row ), refused: refused[ row.key ], type: object.type, dir: language.rtl ? 'rtl' : 'ltr', lang: language.locale.replace( '_', '-' ), onChange: change, onNext: next } )
+				h( Row, { key: row.key, row, value: valueOf( row ), refused: pick( refused, row.key ), type: object.type, dir: language.rtl ? 'rtl' : 'ltr', lang: language.locale.replace( '_', '-' ), onChange: change, onNext: next } )
 			),
 			h( 'p', { className: 'description' }, __( 'Keep tags such as <strong> and placeholders such as %s. Ctrl+Enter goes to the next empty sentence, Ctrl+S saves.', 'opentranslate' ) ),
 			view.exists &&
