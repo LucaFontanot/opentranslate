@@ -38,6 +38,18 @@ $use( 'deepl', array( 'key' => 'secret-key' ) );
 $go( $new( 'Pro' ) );
 OT_Test::same( 'https://api.deepl.com/v2/translate', $sent[0]->url, 'deepl pro host' );
 
+// Links without HTML: the words are translated, the address is not.
+$use( 'deepl', array( 'key' => 'secret-key' ) );
+$t      = $new( 'I accept the [privacy policy](/privacy?a=1) and {field:email}' );
+$answer = $deepl( static function ( $x ) { return str_replace( array( 'I accept', 'privacy policy' ), array( 'Accetto', 'informativa' ), $x ); } );
+OT_Test::same( array( str_replace( array( 'I accept', 'privacy policy' ), array( 'Accetto', 'informativa' ), $t ) ), $go( $t ), 'the words of a link are translated' );
+OT_Test::has( '[privacy policy<span translate="no" class="notranslate">](/privacy?a=1)</span> and <span translate="no" class="notranslate">{field:email}</span>', $sent[0]->body['text'][0], 'its address is kept from the service' );
+$answer = $deepl( static function ( $x ) { return str_replace( '/privacy', '/evil', $x ); } );
+OT_Test::same( array(), $go( $new( 'The [policy](/privacy)' ) ), 'and a changed address is refused' );
+$go( $new( 'Look [gallery ids=1](here)' ) );
+OT_Test::has( '<span translate="no" class="notranslate">[gallery ids=1]</span>(here)', $sent[0]->body['text'][0], 'a shortcode before a bracket is still a shortcode' );
+OT_Test::ok( ! Machine::is_faithful( '[gallery](x)', '[galleria](x)' ), 'and keeps its name' );
+
 // Language codes of each service.
 $codes = array(
 	'deepl'  => array( 'en_US' => 'EN-US', 'en_GB' => 'EN-GB', 'en_AU' => 'EN-GB', 'pt_BR' => 'PT-BR', 'pt_PT' => 'PT-PT', 'zh_CN' => 'ZH-HANS', 'zh_HK' => 'ZH-HANT', 'nn_NO' => 'NB', 'nb_NO' => 'NB', 'fr_CA' => 'FR-CA', 'fr_FR' => 'FR', 'de_CH' => 'DE-CH', 'de_AT' => 'DE', 'el' => 'EL', 'de_DE_formal' => 'DE' ),

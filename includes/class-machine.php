@@ -15,9 +15,14 @@ defined( 'ABSPATH' ) || exit;
 class Machine {
 
 	/**
-	 * Placeholders of sprintf() and of templates such as {name}.
+	 * Placeholders of sprintf() and of templates such as {name} or {field:email}.
 	 */
-	const HOLDERS = '%(?:\d+\$)?[-+0]?\d*(?:\.\d+)?[sdfu]|\{\{?[a-z0-9_]+\}?\}';
+	const HOLDERS = '%(?:\d+\$)?[-+0]?\d*(?:\.\d+)?[sdfu]|\{\{?[a-z0-9_]+(?::[a-z0-9_.-]+)?\}?\}';
+
+	/**
+	 * A link written as [words](address), as plugins that do not accept HTML have it.
+	 */
+	const LINK = '\[(?<words>[^\[\]]+)\]\((?<address>[^()\s]+)\)';
 
 	/**
 	 * Why the last translate() call returned fewer texts than it was given.
@@ -120,23 +125,25 @@ class Machine {
 	 *
 	 * @param string   $lang  Target language code.
 	 * @param string[] $texts Texts, any keys.
+	 * @param string   $from  Code of the language of the texts. Empty: the default one.
+	 * @param bool     $exact Whether a translation of the memory is used only if it has the markup of its original.
 	 * @return array|\WP_Error Translations with the same keys. Texts that failed validation are missing.
 	 */
-	public function translate( $lang, array $texts ) {
+	public function translate( $lang, array $texts, $from = '', $exact = false ) {
 		$languages = Plugin::languages();
 		$target    = $languages->get( $lang );
-		$source    = $languages->get( $languages->default_code() );
-		if ( ! $target || $lang === $source['code'] ) {
+		$source    = $languages->get( '' === $from ? $languages->default_code() : $from );
+		if ( ! $target || ! $source || $lang === $source['code'] ) {
 			return new \WP_Error( 'opentranslate_language', __( 'Unknown target language.', 'opentranslate' ), array( 'status' => 400 ) );
 		}
 		$this->error = null;
 		$memory      = Plugin::get( 'memory' );
-		$known       = $memory->find( $lang, $texts );
+		$known       = $memory->find( $lang, $texts, $from );
 		$result      = array();
 		$todo        = array();
 		foreach ( $texts as $key => $text ) {
 			$hash = Segmenter::hash( $text );
-			if ( isset( $known[ $hash ] ) ) {
+			if ( isset( $known[ $hash ] ) && ( ! $exact || self::has_same_markup( $text, $known[ $hash ]['t'] ) ) ) {
 				$result[ $key ] = self::pad( $text, $known[ $hash ]['t'] );
 			} elseif ( '' !== trim( $text ) ) {
 				$todo[ $hash ] = trim( $text ); // The same text is sent, and paid for, once.
@@ -164,13 +171,13 @@ class Machine {
 					// Themes can print a text inside an attribute.
 					$text = str_replace( '"', '”', $text );
 				}
-				if ( '' !== $text && self::is_faithful( $batch[ $hash ], $text ) && self::attributes( $batch[ $hash ] ) === self::attributes( $text ) ) {
+				if ( '' !== $text && self::has_same_markup( $batch[ $hash ], $text ) ) {
 					$done[ $hash ] = $text;
 					$learn[]       = array( $batch[ $hash ], $text, true );
 				}
 			}
 			// Stored at once: what has been paid for survives an error or a timeout.
-			$memory->store( $lang, $learn );
+			$memory->store( $lang, $learn, $from );
 		}
 		if ( $this->error && ! $done ) {
 			return $this->error;
@@ -266,7 +273,32 @@ class Machine {
 		if ( false !== strpos( $text, 'notranslate' ) ) {
 			return $text;
 		}
-		return (string) preg_replace( '~<[a-z/!][^>]*>(*SKIP)(*F)|' . self::HOLDERS . '|\[/?[a-z][a-z0-9_-]*(?:\s[^\[\]]*)?/?\]~i', '<span translate="no" class="notranslate">$0</span>', $text );
+		$mark = static function ( $part ) {
+			return '<span translate="no" class="notranslate">' . $part . '</span>';
+		};
+		return (string) preg_replace_callback(
+			'~<[a-z/!][^>]*>(*SKIP)(*F)|' . self::HOLDERS . '|' . self::LINK . '|\[/?[a-z][a-z0-9_-]*(?:\s[^\[\]]*)?/?\]~i',
+			static function ( $m ) use ( $mark ) {
+				if ( '' === ( $m['address'] ?? '' ) ) {
+					return $mark( $m[0] );
+				}
+				// The words of a link are translated, its address is not. After a shortcode, brackets are plain text.
+				return self::is_link( $m )
+					? '[' . $m['words'] . $mark( '](' . $m['address'] . ')' )
+					: $mark( '[' . $m['words'] . ']' ) . '(' . $m['address'] . ')';
+			},
+			$text
+		);
+	}
+
+	/**
+	 * Whether a match of LINK is a link such as [our terms](/terms), and not a shortcode before a bracket.
+	 *
+	 * @param string[] $m Match.
+	 * @return bool
+	 */
+	private static function is_link( array $m ) {
+		return '' !== ( $m['address'] ?? '' ) && ! shortcode_exists( (string) strtok( $m['words'], ' ' ) );
 	}
 
 	/**
@@ -345,6 +377,17 @@ class Machine {
 	}
 
 	/**
+	 * Whether a translation has the tags, attributes, placeholders and shortcodes of the original, and no others.
+	 *
+	 * @param string $source Original.
+	 * @param string $target Translation.
+	 * @return bool
+	 */
+	public static function has_same_markup( $source, $target ) {
+		return self::is_faithful( $source, $target ) && self::attributes( $source ) === self::attributes( $target );
+	}
+
+	/**
 	 * Whether a translation kept the tags, placeholders and shortcodes of the original.
 	 *
 	 * @param string $source Original.
@@ -353,8 +396,24 @@ class Machine {
 	 */
 	public static function is_faithful( $source, $target ) {
 		$signature = static function ( $text ) {
+			$links = array();
+			$text  = (string) preg_replace_callback(
+				'~' . self::LINK . '~',
+				static function ( $m ) use ( &$links ) {
+					if ( ! self::is_link( $m ) ) {
+						return $m[0];
+					}
+					$links[] = '](' . $m['address'] . ')';
+					return $m['words'];
+				},
+				$text
+			);
 			preg_match_all( '~</?[a-z][a-z0-9]*|\[/?[a-z][a-z0-9_-]*|' . self::HOLDERS . '~i', $text, $m );
-			$list = array_map( 'strtolower', $m[0] );
+			// <B> is <b>, but {Name} is not {name}.
+			$lower = static function ( $part ) {
+				return '{' === $part[0] ? $part : strtolower( $part );
+			};
+			$list  = array_merge( $links, array_map( $lower, $m[0] ) );
 			sort( $list );
 			return $list;
 		};
