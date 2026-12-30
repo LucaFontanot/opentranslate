@@ -201,6 +201,7 @@ class Memory {
 			if ( $wpdb->last_error || ! is_array( $rows ) ) {
 				return false;
 			}
+			$more = 500 === count( $rows );
 			$case = '';
 			$ids  = array();
 			foreach ( $rows as $row ) {
@@ -224,7 +225,7 @@ class Memory {
 					}
 				}
 			}
-		} while ( 500 === count( $rows ) );
+		} while ( $more );
 		return true;
 	}
 }
