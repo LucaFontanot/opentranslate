@@ -402,6 +402,10 @@ $own = OT_Test::post( array( 'post_title' => "Hear $u", 'post_content' => "<p>He
 OT_Test::has( 'by hand', Plugin::get( 'rest' )->machine_object( 'post', $own, 'de', false )['warning'], 'for pages too' );
 OT_Test::has( 'by hand', API::as_system( static function () use ( $own ) { return API::machine_translate( $own, 'de' ); } )['warning'], 'also when they are saved' );
 OT_Test::same( 'draft', Plugin::versions()->get( 'post', $own, 'de' )->status ?? 'draft', 'half a page is not published' );
+API::as_system( static function () use ( $own ) { return API::save_translation( $own, 'de', array( 'title' => 'Hören', 'status' => 'publish' ) ); } );
+$r = Plugin::get( 'rest' )->machine_object( 'post', $own, 'de', true );
+OT_Test::same( array( 'publish', 0 ), array( $r['status'], $r['held'] ?? null ), 'a page online keeps its texts' );
+OT_Test::has( 'by hand', $r['warning'], 'and people are told what is left to do' );
 wp_delete_post( $own, true );
 remove_filter( 'opentranslate_providers', $wrong, 99 );
 

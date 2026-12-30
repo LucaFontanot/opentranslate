@@ -266,7 +266,7 @@ class Rest_Api {
 			// Visitors would see it before anyone has read it. The memory offers it in the Segments view.
 			return $view + array(
 				'held'    => count( $done ),
-				'warning' => $done ? __( 'Pages that visitors already see were not changed. The automatic texts wait there as suggestions, sentence by sentence.', 'opentranslate' ) : '',
+				'warning' => $done ? __( 'Pages that visitors already see were not changed. The automatic texts wait there as suggestions, sentence by sentence.', 'opentranslate' ) : ( $machine->error ? $machine->error->get_error_message() : '' ),
 			);
 		}
 		$data = array( 'rows' => array() );
