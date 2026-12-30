@@ -49,6 +49,20 @@ OT_Test::same( array(), $go( $new( 'The [policy](/privacy)' ) ), 'and a changed 
 $go( $new( 'Look [gallery ids=1](here)' ) );
 OT_Test::has( '<span translate="no" class="notranslate">[gallery ids=1]</span>(here)', $sent[0]->body['text'][0], 'a shortcode before a bracket is still a shortcode' );
 OT_Test::ok( ! Machine::is_faithful( '[gallery](x)', '[galleria](x)' ), 'and keeps its name' );
+// WordPress ends the name of a shortcode at anything but a letter, a digit, "_" or "-".
+foreach ( array( "[gallery\tids=1]", "[gallery\nids=1]", '[gallery/]', '[gallery/ids=1]', '[gallery,ids=1]', "[gallery\u{a0}ids=1]", '[/gallery]', '[[gallery ids=1]]', '[[/gallery]]', '[gallery a="[x"]' ) as $code ) {
+	foreach ( array( '', '(here)' ) as $after ) {
+		$go( $new( "Look $code$after" ) );
+		$body  = str_replace( "\n", '<br>', $code );
+		$inner = 0 === strpos( $body, '[[' ) ? '[<span translate="no" class="notranslate">' . substr( $body, 1, -1 ) . '</span>]' : '<span translate="no" class="notranslate">' . $body . '</span>';
+		OT_Test::has( $inner . $after, $sent[0]->body['text'][0], 'a shortcode: ' . wp_json_encode( $code . $after ) );
+	}
+	OT_Test::ok( ! Machine::is_faithful( "$code(x)", str_replace( 'gallery', 'galleria', $code ) . '(x)' ), 'keeps its name: ' . wp_json_encode( $code ) );
+}
+foreach ( array( '[gallery-like words](/x)', '[gallery2 words](/x)', '[Gallery words](/x)' ) as $link ) {
+	$go( $new( $link ) );
+	OT_Test::has( 'words<span translate="no" class="notranslate">](/x)</span>', $sent[0]->body['text'][0], "a link: $link" );
+}
 
 // Language codes of each service.
 $codes = array(

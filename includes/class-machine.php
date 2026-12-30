@@ -277,28 +277,27 @@ class Machine {
 			return '<span translate="no" class="notranslate">' . $part . '</span>';
 		};
 		return (string) preg_replace_callback(
-			'~<[a-z/!][^>]*>(*SKIP)(*F)|' . self::HOLDERS . '|' . self::LINK . '|\[/?[a-z][a-z0-9_-]*(?:\s[^\[\]]*)?/?\]~i',
+			'~<[a-z/!][^>]*>(*SKIP)(*F)|' . self::HOLDERS . '|' . self::shortcodes() . '|' . self::LINK . '|\[/?[a-z][a-z0-9_-]*(?:\s[^\[\]]*)?/?\]~i',
 			static function ( $m ) use ( $mark ) {
-				if ( '' === ( $m['address'] ?? '' ) ) {
-					return $mark( $m[0] );
-				}
-				// The words of a link are translated, its address is not. After a shortcode, brackets are plain text.
-				return self::is_link( $m )
-					? '[' . $m['words'] . $mark( '](' . $m['address'] . ')' )
-					: $mark( '[' . $m['words'] . ']' ) . '(' . $m['address'] . ')';
+				// The words of a link are translated, its address is not.
+				return '' === ( $m['address'] ?? '' ) ? $mark( $m[0] ) : '[' . $m['words'] . $mark( '](' . $m['address'] . ')' );
 			},
 			$text
 		);
 	}
 
 	/**
-	 * Whether a match of LINK is a link such as [our terms](/terms), and not a shortcode before a bracket.
+	 * Pattern of the tags of registered shortcodes. A name ends where it ends for get_shortcode_regex(),
+	 * so whatever WordPress runs is never read as a link such as [our terms](/terms).
 	 *
-	 * @param string[] $m Match.
-	 * @return bool
+	 * @return string
 	 */
-	private static function is_link( array $m ) {
-		return '' !== ( $m['address'] ?? '' ) && ! shortcode_exists( (string) strtok( $m['words'], ' ' ) );
+	private static function shortcodes() {
+		$names = array();
+		foreach ( array_keys( (array) ( $GLOBALS['shortcode_tags'] ?? array() ) ) as $name ) {
+			$names[] = preg_quote( (string) $name, '~' );
+		}
+		return $names ? '\[/?(?-i:' . implode( '|', $names ) . ')(?![\w-])[^\]]*\]' : '(*F)';
 	}
 
 	/**
@@ -398,11 +397,8 @@ class Machine {
 		$signature = static function ( $text ) {
 			$links = array();
 			$text  = (string) preg_replace_callback(
-				'~' . self::LINK . '~',
+				'~' . self::shortcodes() . '(*SKIP)(*F)|' . self::LINK . '~',
 				static function ( $m ) use ( &$links ) {
-					if ( ! self::is_link( $m ) ) {
-						return $m[0];
-					}
 					$links[] = '](' . $m['address'] . ')';
 					return $m['words'];
 				},

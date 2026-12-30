@@ -73,11 +73,14 @@
 		);
 	}
 
+	/** The start of a registered shortcode. Its name ends where it ends for WordPress. */
+	const shortcode = cfg.codes && cfg.codes.length ? new RegExp( '^/?(?:' + cfg.codes.map( ( name ) => name.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' ) ).join( '|' ) + ')(?![\\w-])' ) : /^(?!)/;
+
 	/** Tags, placeholders and shortcodes that a translation has to keep. */
 	function signature( text ) {
 		// A link such as [our terms](/terms) is no shortcode: its words are translated, its address is not.
 		const links = [];
-		text = text.replace( /\[([^[\]]+)\]\(([^()\s]+)\)/g, ( all, words, address ) => links.push( '](' + address + ')' ) && words );
+		text = text.replace( /\[([^[\]]+)\]\(([^()\s]+)\)/g, ( all, words, address ) => ( shortcode.test( words ) ? all : links.push( '](' + address + ')' ) && words ) );
 		return links.concat( text.match( /<\/?[a-z][a-z0-9]*|%(?:\d+\$)?[sdf]|\[\/?[a-z][a-z0-9_-]*|\{\{?[a-z0-9_]+(?::[a-z0-9_.-]+)?\}?\}/gi ) || [] )
 			.map( ( s ) => ( s[ 0 ] === '{' ? s : s.toLowerCase() ) )
 			.sort()

@@ -156,6 +156,7 @@ class Admin {
 			'languages' => array_values( $languages->all() ),
 			'default'   => $languages->default_code(),
 			'flags'     => OPENTRANSLATE_URL . 'assets/svg/',
+			'codes'     => array_map( 'strval', array_keys( (array) ( $GLOBALS['shortcode_tags'] ?? array() ) ) ),
 			'machine'   => '' !== $machine->provider() && current_user_can( 'opentranslate_translate' ),
 			'admin'     => current_user_can( 'manage_options' ),
 			'urls'      => array(
