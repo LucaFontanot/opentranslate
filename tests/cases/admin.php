@@ -16,14 +16,14 @@ $sub   = $login( 'sub1', 'sub1' );
 // A post type without REST uses the classic editor.
 wp_mkdir_p( WPMU_PLUGIN_DIR );
 $mu = WPMU_PLUGIN_DIR . '/lbt-test-classic.php';
-file_put_contents( $mu, "<?php add_action( 'init', function () { register_post_type( 'liberonda_translate_classic', array( 'public' => true, 'label' => 'Classics', 'supports' => array( 'title', 'editor', 'excerpt' ) ) ); } );" );
-register_post_type( 'liberonda_translate_classic', array( 'public' => true, 'label' => 'Classics' ) );
-$id   = Liberonda_Translate_Test::post( array( 'post_type' => 'liberonda_translate_classic', 'post_title' => 'Classic page', 'post_name' => 'classic-' . uniqid(), 'post_content' => "First paragraph\n\nSecond paragraph" ) );
+file_put_contents( $mu, "<?php add_action( 'init', function () { register_post_type( 'lbt_classic', array( 'public' => true, 'label' => 'Classics', 'supports' => array( 'title', 'editor', 'excerpt' ) ) ); } );" );
+register_post_type( 'lbt_classic', array( 'public' => true, 'label' => 'Classics' ) );
+$id   = Liberonda_Translate_Test::post( array( 'post_type' => 'lbt_classic', 'post_title' => 'Classic page', 'post_name' => 'classic-' . uniqid(), 'post_content' => "First paragraph\n\nSecond paragraph" ) );
 $page = Liberonda_Translate_Test::get( "/wp-admin/post.php?post=$id&action=edit&liberonda_translate_lang=it", $admin );
 Liberonda_Translate_Test::has( 'lbt-tabs is-classic', $page->body, 'classic editor has language tabs' );
 Liberonda_Translate_Test::has( 'name="liberonda_translate_lang" value="it"', $page->body, 'classic form carries the language' );
 preg_match( '/name="_wpnonce" value="([a-f0-9]+)"/', $page->body, $nonce );
-$send = array( '_wpnonce' => $nonce[1] ?? '', 'action' => 'editpost', 'post_ID' => $id, 'post_type' => 'liberonda_translate_classic', 'original_post_status' => 'publish', 'post_status' => 'publish', 'save' => 'Update' );
+$send = array( '_wpnonce' => $nonce[1] ?? '', 'action' => 'editpost', 'post_ID' => $id, 'post_type' => 'lbt_classic', 'original_post_status' => 'publish', 'post_status' => 'publish', 'save' => 'Update' );
 $r = Liberonda_Translate_Test::get( '/wp-admin/post.php', $admin, array( 'method' => 'POST', 'body' => $send + array( 'liberonda_translate_lang' => 'it', 'post_title' => "Pagina d'epoca", 'content' => "Primo \\ paragrafo\n\nSecondo paragrafo", 'excerpt' => 'Breve', 'liberonda_translate_slug' => 'pagina-classica' ) ) );
 Liberonda_Translate_Test::has( 'liberonda_translate_lang=it', $r->location, 'classic save stays in the language' );
 wp_cache_flush_runtime();

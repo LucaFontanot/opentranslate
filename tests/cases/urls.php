@@ -14,14 +14,14 @@ $mu = WPMU_PLUGIN_DIR . '/liberonda-translate-test-urls.php';
 wp_mkdir_p( WPMU_PLUGIN_DIR );
 file_put_contents( $mu, '<?php
 add_action( "init", function () {
-	register_post_type( "liberonda_translate_book", array( "public" => true, "has_archive" => true, "rewrite" => array( "slug" => "books" ) ) );
-	register_post_type( "liberonda_translate_doc", array( "public" => true, "hierarchical" => true, "rewrite" => array( "slug" => "docs" ) ) );
+	register_post_type( "lbt_book", array( "public" => true, "has_archive" => true, "rewrite" => array( "slug" => "books" ) ) );
+	register_post_type( "lbt_doc", array( "public" => true, "hierarchical" => true, "rewrite" => array( "slug" => "docs" ) ) );
 } );
 add_action( "init", function () {
 	// Like shop plugins do: the archive has the address of a page.
 	$page = get_page_by_path( "about" );
 	if ( $page ) {
-		register_post_type( "liberonda_translate_shop", array( "public" => true, "has_archive" => get_page_uri( $page ) ) );
+		register_post_type( "lbt_shop", array( "public" => true, "has_archive" => get_page_uri( $page ) ) );
 	}
 } );
 if ( isset( $_SERVER["HTTP_X_LIBERONDA_TRANSLATE_COUNT"] ) ) {
@@ -38,8 +38,8 @@ if ( isset( $_SERVER["HTTP_X_LIBERONDA_TRANSLATE_COUNT"] ) ) {
 	add_action( "shutdown", function () { echo "<!--count:" . $GLOBALS["liberonda_translate_reads"] . ":" . base64_encode( implode( "\n", $GLOBALS["liberonda_translate_writes"] ) ) . ":-->"; }, 0 );
 }
 ' );
-register_post_type( 'liberonda_translate_book', array( 'public' => true, 'has_archive' => true, 'rewrite' => array( 'slug' => 'books' ) ) );
-register_post_type( 'liberonda_translate_doc', array( 'public' => true, 'hierarchical' => true, 'rewrite' => array( 'slug' => 'docs' ) ) );
+register_post_type( 'lbt_book', array( 'public' => true, 'has_archive' => true, 'rewrite' => array( 'slug' => 'books' ) ) );
+register_post_type( 'lbt_doc', array( 'public' => true, 'hierarchical' => true, 'rewrite' => array( 'slug' => 'docs' ) ) );
 
 $setup = static function ( $structure, $settings = array() ) {
 	global $wp_rewrite;
@@ -70,7 +70,7 @@ $make = static function ( $slug, $it = '', $args = array() ) use ( $v ) {
 	return $id;
 };
 
-foreach ( get_posts( array( 'post_type' => array( 'post', 'page', 'liberonda_translate_book', 'liberonda_translate_doc' ), 'numberposts' => -1, 'post_status' => 'any' ) ) as $p ) { wp_delete_post( $p->ID, true ); }
+foreach ( get_posts( array( 'post_type' => array( 'post', 'page', 'lbt_book', 'lbt_doc' ), 'numberposts' => -1, 'post_status' => 'any' ) ) as $p ) { wp_delete_post( $p->ID, true ); }
 $l->save( array( Languages::from_locale( 'en_US' ), Languages::from_locale( 'it_IT' ), Languages::from_locale( 'de_DE' ), Languages::from_locale( 'ar' ) ) );
 $setup( '/%postname%/' );
 
@@ -88,9 +88,9 @@ $only   = $make( 'only', '', $date + array( 'post_content' => 'one<!--nextpage--
 $cyr    = $make( 'cyrillic', 'привет-мир', $date );
 $secret = $make( 'secret', 'segreto', $date + array( 'post_password' => 'pw' ) );
 $hidden = $make( 'private', 'privato', $date + array( 'post_status' => 'private' ) );
-$book   = $make( 'novel', 'romanzo', array( 'post_type' => 'liberonda_translate_book' ) );
-$doc    = $make( 'guide', 'guida', array( 'post_type' => 'liberonda_translate_doc' ) );
-$sub    = $make( 'install', 'installa', array( 'post_type' => 'liberonda_translate_doc', 'post_parent' => $doc ) );
+$book   = $make( 'novel', 'romanzo', array( 'post_type' => 'lbt_book' ) );
+$doc    = $make( 'guide', 'guida', array( 'post_type' => 'lbt_doc' ) );
+$sub    = $make( 'install', 'installa', array( 'post_type' => 'lbt_doc', 'post_parent' => $doc ) );
 $draft  = $make( 'upcoming' );
 $v->save( 'post', $draft, 'it', array( 'title' => 'Bozza', 'slug' => 'bozza', 'status' => 'draft' ) );
 $ru     = '/it/' . rawurlencode( 'привет-мир' ) . '/';
@@ -130,7 +130,7 @@ Liberonda_Translate_Test::same( array(), $heads( Liberonda_Translate_Test::get( 
 Liberonda_Translate_Test::has( '<html dir="rtl" lang="ar"', Liberonda_Translate_Test::get( '/ar/' )->body, 'direction without a language pack' );
 Liberonda_Translate_Test::lacks( 'dir="rtl"', Liberonda_Translate_Test::get( '/it/' )->body, 'only for that language' );
 
-for ( $i = 0; $i < 11; $i++ ) { $books[] = $make( "book-$i", '', array( 'post_type' => 'liberonda_translate_book', 'post_content' => 'x' ) ); }
+for ( $i = 0; $i < 11; $i++ ) { $books[] = $make( "book-$i", '', array( 'post_type' => 'lbt_book', 'post_content' => 'x' ) ); }
 Liberonda_Translate_Test::same( "$B/books/page/2/", $heads( Liberonda_Translate_Test::get( '/it/books/page/2/?x=1' )->body )['en'] ?? '', 'archive hreflang keeps the page number' );
 foreach ( $books as $id ) { wp_delete_post( $id, true ); }
 
@@ -300,10 +300,10 @@ Liberonda_Translate_Test::same( '', $sv[1], 'visits write nothing to the databas
 
 // Restore.
 unlink( $mu );
-foreach ( get_posts( array( 'post_type' => array( 'post', 'page', 'liberonda_translate_book', 'liberonda_translate_doc' ), 'numberposts' => -1, 'post_status' => 'any' ) ) as $p ) { wp_delete_post( $p->ID, true ); }
+foreach ( get_posts( array( 'post_type' => array( 'post', 'page', 'lbt_book', 'lbt_doc' ), 'numberposts' => -1, 'post_status' => 'any' ) ) as $p ) { wp_delete_post( $p->ID, true ); }
 foreach ( $keep as $name => $value ) {
 	update_option( $name, $value );
 }
-unregister_post_type( 'liberonda_translate_book' );
-unregister_post_type( 'liberonda_translate_doc' );
+unregister_post_type( 'lbt_book' );
+unregister_post_type( 'lbt_doc' );
 $setup( $keep['permalink_structure'], (array) $keep['liberonda_translate_settings'] );
