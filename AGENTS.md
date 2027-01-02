@@ -144,4 +144,4 @@ docker compose -f docker-compose.test.yml exec -T cli cat /tmp/liberonda-transla
 
 `docker-compose.yml` is a different thing: the owner's own site, with real data in `wp/` and in a Docker volume. It serves port 80 and mounts this repository as `wp-content/plugins/wp-opentranslate`. Never run tests there, and do not edit the file, reset the site or delete its data unless asked.
 
-<!-- last-verified: 2027-01-02, reason: Liberonda Translate 1.0.0, fixes asked by the WordPress.org review -->
+<!-- last-verified: 2027-01-02, reason: Liberonda Translate 2.3.0, fixes asked by the WordPress.org review -->
