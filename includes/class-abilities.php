@@ -326,7 +326,7 @@ class Abilities {
 			'partial' => $found['partial'],
 		);
 		if ( $found['partial'] ) {
-			$answer['note'] = 'Only the first ' . Sources::LIMIT . ' items were checked, so more can be left to do. Use search, or leave out todo and go through all pages.';
+			$answer['note'] = 'Only the first ' . Sources::LIMIT . ' items were checked, so more can exist. Use search to find the others.';
 		}
 		return $answer;
 	}

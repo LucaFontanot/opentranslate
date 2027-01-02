@@ -85,8 +85,7 @@ class Admin {
 	 * Warns when another multilingual plugin is active: both would change every address.
 	 */
 	public function conflict_notice() {
-		$screen = get_current_screen();
-		if ( ! current_user_can( 'activate_plugins' ) || ! $screen || ( 'plugins' !== $screen->base && ! $this->screen() ) ) {
+		if ( ! current_user_can( 'activate_plugins' ) || ! $this->screen() ) {
 			return;
 		}
 		$found = array_keys(
@@ -100,7 +99,7 @@ class Admin {
 		);
 		if ( $found ) {
 			/* translators: %s: plugin names. */
-			echo '<div class="notice notice-error"><p>' . esc_html( sprintf( __( 'Liberonda Translate cannot work together with %s: both change the addresses of the site, which can cause endless redirects. Turn the other plugin off. Its translations stay in the database and can still be imported from Translations > Settings.', 'liberonda-translate' ), implode( ', ', $found ) ) ) . '</p></div>';
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( sprintf( __( 'Liberonda Translate cannot work together with %s: both change the addresses of the site, which can cause endless redirects. Turn the other plugin off. Its translations stay in the database and can still be imported from Translations > Settings.', 'liberonda-translate' ), implode( ', ', $found ) ) ) . '</p></div>';
 		}
 	}
 
@@ -124,15 +123,48 @@ class Admin {
 	}
 
 	/**
+	 * Whether a screen of WordPress shows something of the plugin: the language column of a list, or
+	 * the tabs of the editor.
+	 *
+	 * @param \WP_Screen|null $screen Screen.
+	 * @return bool
+	 */
+	private function has_plugin_parts( $screen ) {
+		if ( ! $screen || ! Plugin::languages()->secondary() ) {
+			return false;
+		}
+		if ( 'edit' === $screen->base ) {
+			return in_array( $screen->post_type, Plugin::post_types(), true );
+		}
+		if ( 'edit-tags' === $screen->base || 'term' === $screen->base ) {
+			return in_array( $screen->taxonomy, Plugin::taxonomies(), true );
+		}
+		return 'post' === $screen->base && $this->has_tabs( get_post() );
+	}
+
+	/**
+	 * The classic editor of a language hides what belongs to the original only. The rule is in the head,
+	 * so those fields never show.
+	 *
+	 * @param \WP_Screen|null $screen Screen.
+	 */
+	private function hide_shared_fields( $screen ) {
+		if ( $screen && 'post' === $screen->base && ! $screen->is_block_editor() && Plugin::get( 'editing' )->context() && $this->has_tabs( get_post() ) ) {
+			wp_add_inline_style( 'liberonda_translate_admin', '#edit-slug-box,#slugdiv,#revisionsdiv,.misc-pub-revisions{display:none!important}' );
+		}
+	}
+
+	/**
 	 * Assets of the plugin screens, the lists and the classic editor.
 	 */
 	public function enqueue() {
 		wp_register_style( 'liberonda_translate_admin', LIBERONDA_TRANSLATE_URL . 'assets/css/admin.css', array( 'wp-components' ), LIBERONDA_TRANSLATE_VERSION );
 		$current = get_current_screen();
 		$screen  = $this->screen();
-		if ( $screen || ( $current && in_array( $current->base, array( 'edit', 'edit-tags', 'term', 'post' ), true ) ) ) {
+		if ( $screen || $this->has_plugin_parts( $current ) ) {
 			wp_enqueue_style( 'liberonda_translate_admin' );
 		}
+		$this->hide_shared_fields( $current );
 		if ( ! $screen ) {
 			return;
 		}
@@ -170,6 +202,7 @@ class Admin {
 		} elseif ( 'strings' === $screen && $data['admin'] ) {
 			$data['sources'] = Plugin::get( 'strings' )->sources();
 		} elseif ( 'languages' === $screen ) {
+			$data['canInstall'] = current_user_can( 'install_languages' );
 			$data['presets']    = Languages::presets();
 			$data['domainMode'] = 'domain' === Plugin::setting( 'url_mode' );
 			$data['permalinks'] = (bool) get_option( 'permalink_structure' );
@@ -525,9 +558,6 @@ class Admin {
 			}
 		}
 		echo '</nav>';
-		if ( Plugin::languages()->default_code() !== $lang ) {
-			echo '<style>#edit-slug-box,#slugdiv,#revisionsdiv,.misc-pub-revisions{display:none!important}</style>';
-		}
 	}
 
 	/**
@@ -929,6 +959,16 @@ class Admin {
 		if ( '' !== $search ) {
 			$where .= $wpdb->prepare( ' AND o.post_title LIKE %s', '%' . $wpdb->esc_like( $search ) . '%' );
 		}
+		// What the user may not translate is left out before counting: a total would tell that it exists.
+		$check = $where;
+		if ( current_user_can( self::CAP ) ) {
+			// Translators may translate everything that visitors can read, so only the rest is looked at.
+			$check .= " AND ( o.post_status <> 'publish' OR o.post_password <> '' )";
+		} elseif ( ! $object || ! current_user_can( $object->cap->edit_others_posts ) ) {
+			$where .= $wpdb->prepare( ' AND o.post_author = %d', get_current_user_id() );
+			$check  = $where;
+		}
+		$where .= $this->refused( 'post', 'o.ID', "SELECT o.ID FROM {$wpdb->posts} o WHERE $check" );
 		return $this->find( "{$wpdb->posts} o", 'o.ID', 'o.post_title', 'o.post_status', 'post', $where, $todo, $page );
 	}
 
@@ -947,7 +987,36 @@ class Admin {
 		if ( '' !== $search ) {
 			$where .= $wpdb->prepare( ' AND o.name LIKE %s', '%' . $wpdb->esc_like( $search ) . '%' );
 		}
+		if ( ! current_user_can( self::CAP ) ) {
+			$where .= $this->refused( 'term', 'o.term_id', "SELECT o.term_id FROM {$wpdb->terms} o JOIN {$wpdb->term_taxonomy} x ON x.term_id = o.term_id WHERE $where" );
+		}
 		return $this->find( "{$wpdb->terms} o JOIN {$wpdb->term_taxonomy} x ON x.term_id = o.term_id", 'o.term_id', 'o.name', "''", 'term', $where, $todo, $page );
+	}
+
+	/**
+	 * Condition that leaves out what the current user may not translate.
+	 *
+	 * @param string $type   "post" or "term".
+	 * @param string $column ID column.
+	 * @param string $query  Trusted SQL that finds the IDs to look at.
+	 * @return string Empty, or a condition.
+	 */
+	private function refused( $type, $column, $query ) {
+		global $wpdb;
+		$refused = array();
+		foreach ( array_chunk( array_map( 'intval', $wpdb->get_col( $query ) ), 500 ) as $ids ) { // phpcs:ignore WordPress.DB -- Built by the caller with prepare().
+			if ( 'post' === $type ) {
+				_prime_post_caches( $ids, false, false );
+			} else {
+				_prime_term_caches( $ids, false );
+			}
+			foreach ( $ids as $id ) {
+				if ( ! Plugin::can_translate( $type, $id ) ) {
+					$refused[] = $id;
+				}
+			}
+		}
+		return $refused ? " AND $column NOT IN (" . implode( ',', $refused ) . ')' : '';
 	}
 
 	/**

@@ -388,40 +388,23 @@ class Sources {
 	 * @return array|\WP_Error items, total and partial (whether some items were not looked at).
 	 */
 	public function find( $key, $todo, $search, $page ) {
-		if ( '' === $todo ) {
-			$found = $this->items(
-				$key,
-				array(
-					'search' => $search,
-					'page'   => $page,
-				)
-			);
-		} else {
-			// The plugin does not know about states, so its items are looked at here.
-			$found = $this->walk( $key, $search );
-			if ( ! is_wp_error( $found ) ) {
-				$left           = array_filter(
-					$found['items'],
-					static function ( $item ) use ( $todo ) {
-						return ! in_array( $item['status'][ $todo ] ?? 'original', array( 'done', 'original' ), true );
-					}
-				);
-				$found['total'] = count( $left );
-				$found['items'] = array_slice( $left, ( $page - 1 ) * self::PER_PAGE, self::PER_PAGE );
-			}
-		}
+		// Permission and states are known item by item, so items are looked at here. Counting what
+		// the plugin found would tell about items the user may not work on.
+		$found = $this->walk( $key, $search );
 		if ( is_wp_error( $found ) ) {
 			return $found;
 		}
-		$found['items'] = array_values(
-			array_filter(
+		if ( '' !== $todo ) {
+			$found['items'] = array_filter(
 				$found['items'],
-				function ( $item ) use ( $key ) {
-					return $this->can( $key, $item['id'] );
+				static function ( $item ) use ( $todo ) {
+					return ! in_array( $item['status'][ $todo ] ?? 'original', array( 'done', 'original' ), true );
 				}
-			)
-		);
-		return $found + array( 'partial' => false );
+			);
+		}
+		$found['total'] = count( $found['items'] );
+		$found['items'] = array_slice( array_values( $found['items'] ), ( $page - 1 ) * self::PER_PAGE, self::PER_PAGE );
+		return $found;
 	}
 
 	/**
@@ -473,9 +456,14 @@ class Sources {
 			$now    = count( $items );
 		} while ( $now > $before && $now < min( $found['total'], self::LIMIT ) );
 
+		$items = array_filter(
+			$items,
+			function ( $item ) use ( $key ) {
+				return $this->can( $key, $item['id'] );
+			}
+		);
 		return array(
 			'items'   => array_values( $items ),
-			'total'   => $found['total'],
 			'partial' => $found['total'] > self::LIMIT,
 		);
 	}
