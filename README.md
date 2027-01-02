@@ -94,8 +94,6 @@ A version installed from GitHub does not update itself: to update, upload the ne
 
 ### Coming from another plugin?
 
-**From WP Liberonda Translate**, the earlier version of this plugin, there is nothing to do by hand. Make a backup, then install and activate Liberonda Translate: it turns the old plugin off, imports languages, translations and settings, checks that nothing is missing and removes the old plugin. A copy of the old data stays in the database. Do not delete the old plugin yourself before that: it would delete your translations with it.
-
 **From Polylang, WPML or TranslatePress**, make a backup, turn the other plugin off, then open **Translations > Settings > Import**. "Check" counts what would be imported without writing anything. The data of the old plugin is copied, never changed or deleted.
 
 ## Questions

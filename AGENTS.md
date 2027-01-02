@@ -14,8 +14,6 @@
 | Tables | `{prefix}liberonda_translate_*` |
 | Capability | `liberonda_translate_translate` (administrator, editor, and the role `liberonda_translate_translator`) |
 
-It replaces "WP Liberonda Translate" (`wpot_` prefix). Nothing of the old code is left. `includes/import/class-legacy.php` reads its tables.
-
 Design and reasons: `docs/DESIGN.md`. User documentation: `readme.txt`, and `README.md` as the page of the repository. PHP class, REST, abilities, hooks and template functions: `docs/API.md`. Test site, checks and releases: `docs/DEVELOPMENT.md`.
 
 ## 2. Rules that must not be broken
@@ -28,6 +26,9 @@ Design and reasons: `docs/DESIGN.md`. User documentation: `readme.txt`, and `REA
 - Permission is checked on the specific post or term: `Plugin::can_translate()` and `Plugin::can_publish()`. People who may not publish can only save drafts.
 - Only `Versions` reads and writes the `versions`, `meta` and `history` tables. Known exceptions are SQL joins in `Router`, `Frontend::filter_search()`, `Seo::filter_sitemap()`, the overview in `Admin`, a count in `Rest_Api`, and the importers.
 - Data is removed on uninstall only when `delete_data` is on. Keys of services are always removed.
+- Markup is filtered when it is saved, by who writes it (`Linked::is_trusted()`, `Linked::clean_value()`): every new way of writing a version goes through it. Titles, excerpts and terms are filtered again when printed, content is not.
+- Counts and searches leave out what the user may not translate before they are counted.
+- WordPress.org and translation services are contacted only on an explicit action.
 - Answers of translation services are not trusted: `Machine::attributes()` refuses new or changed attributes, whoever asked for the translation.
 - In REST routes, permission and work use the object in the address. `Rest_Api::is_plain()` refuses values in the query or body that differ from it.
 - The number of queries never depends on what a visitor sends, nor on how many posts, links or terms a page shows. Load lists with `Versions::prime()`, `prime_slugs()` or `Admin::prime()` before a loop. `tests/cases/performance.php` holds the limits.
@@ -67,7 +68,6 @@ includes/
   class-abilities.php   tools for AI assistants through the Abilities API (WordPress 6.9)
   class-admin.php       menu, screens, editor tabs, list columns
   class-importer.php    finds and runs importers
-  class-migration.php   replaces WP Liberonda Translate after activation: import, check, removal
   class-compat.php      loads compat/ classes when their plugin is active (plugins_loaded:20)
   class-cli.php         wp liberonda-translate
   functions.php         template functions
@@ -118,8 +118,6 @@ Object cache group: `liberonda-translate`. Call `Versions::clean()` after writin
 
 **Content of other plugins.** `API::register_source()` in the action `liberonda_translate_register_sources`, which `Sources::all()` fires the first time it is asked after `init`. The overview (`kind=source:key`), the REST routes, `API` and `Abilities` call `Sources` in place of `Linked` when the type is a source. Its originals can be in any language, so targets are `Sources::targets()`, not `Languages::secondary()`. `Sources::save()` compares each original with the one that was on screen before it calls the plugin. The plugin can refuse single texts (`paths` in the data of its error): the others are saved by a second call, and `refused` carries the reasons to the screen. States are known to the plugin only: progress and the to do list look at up to 500 items. Which texts are not reviewed is read from the memory.
 
-**Coming from WP Liberonda Translate.** `Migration::start()` runs on activation, only on a site with nothing translated yet. It turns the earlier plugin off and leaves its state in `liberonda_translate_migration`. A scheduled event or the list of plugins continues the import, twice: the second pass must write nothing. Only a person who may delete plugins triggers the removal, on a screen. `uninstall.php` of the earlier plugin is deleted before the rest, because it drops the tables with the translations. Links and repositories are never deleted.
-
 **Reading originals.** Wrap the code in `Plugin::get( 'editing' )->raw( $callback )`. To run code in another language, use `Plugin::languages()->in( $lang, $callback )`.
 
 ## 6. Conventions
@@ -144,6 +142,6 @@ docker compose -f docker-compose.test.yml exec -T cli wp i18n make-pot wp-conten
 docker compose -f docker-compose.test.yml exec -T cli cat /tmp/liberonda-translate.pot > languages/liberonda-translate.pot
 ```
 
-`docker-compose.yml` is a different thing: the owner's own site, with real data in `wp/` and in a Docker volume. It serves port 80 and mounts this repository as `wp-content/plugins/wp-opentranslate`. Never run tests there, and do not edit the file, reset the site or delete its data unless asked. The main file of the plugin changed its name, so the plugin must be activated again on that site.
+`docker-compose.yml` is a different thing: the owner's own site, with real data in `wp/` and in a Docker volume. It serves port 80 and mounts this repository as `wp-content/plugins/wp-opentranslate`. Never run tests there, and do not edit the file, reset the site or delete its data unless asked.
 
-<!-- last-verified: 2026-12-30, reason: content of other plugins (Sources), memory between languages -->
+<!-- last-verified: 2027-01-02, reason: Liberonda Translate 1.0.0, fixes asked by the WordPress.org review -->

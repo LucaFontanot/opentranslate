@@ -87,6 +87,8 @@ Set `'live' => false` if visitors do not see at once what `save` stores, because
 
 Texts are not trusted in either direction. Plain texts lose their tags, HTML ones go through `wp_kses_post()`, whoever wrote them. In a plain text, everything that looks like a tag is lost, also in originals: "Write to <info@example.com> now" becomes "Write to  now". A translation of which nothing is left is refused, and the stored one stays. So is a translated HTML text that loads something its original does not load, such as another image. New links are not refused, because nothing is loaded until somebody follows them: compare them in `save` if they matter to you. If you run shortcodes or your own tags on the texts, refuse in `save` those that the original does not have. Escape them on output as always. A callback that throws or answers with nonsense is an error of that object: the rest of the screen works, and the reason goes to the debug log.
 
+The overview shows only what `can` allows, and counts only that. It looks at the first 500 items of a source; people find the others with the search.
+
 With a source, these methods differ:
 
 | Method | With the key of a source |
@@ -106,6 +108,8 @@ With a source, these methods differ:
 | `GET /wp/v2/pages/5?lang=it` | Reads the translation. For headless sites |
 | `POST /wp/v2/pages/5?lang=it` | Writes title, content, excerpt, slug, translatable meta and status of the translation. A new one is a draft until `status` is `publish` |
 | `GET`, `POST`, `DELETE /liberonda-translate/v1/post/5/it` | Sentence by sentence. `term` in place of `post` for categories and tags. `GET` and `POST` also work with the key of a source |
+
+Markup is filtered when a translation is saved, by what the person who writes it may publish: without `unfiltered_html`, and always inside `as_system()`, it goes through `wp_kses_post()`, also in custom fields and in the JSON they hold.
 
 Fields that languages share, such as the author, the date and the categories, belong to the original in both cases. With `?lang=`, requests that would change the original by mistake are refused: creating or deleting content, terms, WooCommerce products and batches.
 
