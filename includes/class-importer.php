@@ -2,10 +2,10 @@
 /**
  * Entry point for importing from other plugins.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,7 +21,7 @@ class Importer {
 	 */
 	public static function available() {
 		$list = array();
-		foreach ( array( Import\Legacy::class, Import\Polylang::class, Import\Wpml::class, Import\Translatepress::class ) as $class_name ) {
+		foreach ( array( Import\Polylang::class, Import\Wpml::class, Import\Translatepress::class ) as $class_name ) {
 			if ( class_exists( $class_name ) ) {
 				$importer = new $class_name();
 				if ( $importer->is_available() ) {
@@ -43,7 +43,7 @@ class Importer {
 	public static function run( $source, $offset, $dry_run ) {
 		$importer = self::available()[ $source ] ?? null;
 		if ( ! $importer ) {
-			return new \WP_Error( 'opentranslate_import', __( 'Nothing to import from this plugin.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_import', __( 'Nothing to import from this plugin.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		return $importer->step( max( 0, $offset ), $dry_run );
 	}

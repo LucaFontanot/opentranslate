@@ -27,7 +27,7 @@
 				...options,
 				headers: {
 					...options.headers,
-					'X-OpenTranslate': cfg.lang + ':' + cfg.id + ':' + ( firstStatus === 'draft' ? 'draft' : '' ) + ':' + cfg.source,
+					'X-Liberonda-Translate': cfg.lang + ':' + cfg.id + ':' + ( firstStatus === 'draft' ? 'draft' : '' ) + ':' + cfg.source,
 				},
 			} );
 		} );
@@ -37,7 +37,7 @@
 			if ( url ) {
 				const full = new URL( url, window.location.href );
 				if ( /\/post\.php$/.test( full.pathname ) && full.searchParams.get( 'post' ) === String( cfg.id ) ) {
-					full.searchParams.set( 'ot_lang', cfg.lang );
+					full.searchParams.set( 'liberonda_translate_lang', cfg.lang );
 					url = full.href;
 				}
 			}
@@ -63,17 +63,17 @@
 				return;
 			}
 			stop();
-			dispatch( 'core/notices' ).createWarningNotice( __( 'You left this translation with changes that were not saved.', 'opentranslate' ), {
-				id: 'opentranslate-unsaved',
+			dispatch( 'core/notices' ).createWarningNotice( __( 'You left this translation with changes that were not saved.', 'liberonda-translate' ), {
+				id: 'lbt-unsaved',
 				actions: [
 					{
-						label: __( 'Bring them back', 'opentranslate' ),
+						label: __( 'Bring them back', 'liberonda-translate' ),
 						onClick: () => {
 							// It was typed against the original of that moment.
 							cfg.source = cfg.unsaved.source || cfg.source;
 							dispatch( 'core/editor' ).editPost( { title: cfg.unsaved.title, excerpt: cfg.unsaved.excerpt } );
 							dispatch( 'core/editor' ).resetEditorBlocks( wp.blocks.parse( cfg.unsaved.content ) );
-							dispatch( 'core/notices' ).removeNotice( 'opentranslate-unsaved' );
+							dispatch( 'core/notices' ).removeNotice( 'lbt-unsaved' );
 						},
 					},
 				],
@@ -94,7 +94,7 @@
 		return cfg.tabs;
 	}
 	const reload = () =>
-		wp.apiFetch( { path: '/opentranslate/v1/post/' + cfg.id } ).then( ( tabs ) => {
+		wp.apiFetch( { path: '/liberonda-translate/v1/post/' + cfg.id } ).then( ( tabs ) => {
 			cfg.tabs = tabs;
 			changed();
 		} );
@@ -146,14 +146,14 @@
 			null,
 			h(
 				'nav',
-				{ className: 'ot-tabs', 'aria-label': __( 'Language', 'opentranslate' ) },
+				{ className: 'lbt-tabs', 'aria-label': __( 'Language', 'liberonda-translate' ) },
 				tabs.map( ( tab ) =>
 					h(
 						'a',
 						{
 							key: tab.code,
 							href: tab.editor,
-							className: 'ot-tab' + ( tab.code === cfg.lang ? ' is-active' : '' ),
+							className: 'lbt-tab' + ( tab.code === cfg.lang ? ' is-active' : '' ),
 							'aria-current': tab.code === cfg.lang ? 'page' : undefined,
 							onClick: ( event ) => ( tab.code === cfg.lang ? event.preventDefault() : go( event, tab ) ),
 						},
@@ -168,14 +168,14 @@
 					Modal,
 					{
 						/* translators: %s: language name. */
-						title: sprintf( __( 'Save before switching to %s?', 'opentranslate' ), target.name ),
+						title: sprintf( __( 'Save before switching to %s?', 'liberonda-translate' ), target.name ),
 						onRequestClose: () => setTarget( null ),
 						size: 'small',
 					},
-					h( 'p', null, __( 'This page has changes that are not saved yet.', 'opentranslate' ) ),
+					h( 'p', null, __( 'This page has changes that are not saved yet.', 'liberonda-translate' ) ),
 					h(
 						'div',
-						{ className: 'ot-actions' },
+						{ className: 'lbt-actions' },
 						h(
 							Button,
 							{
@@ -190,16 +190,16 @@
 									}
 								},
 							},
-							__( 'Save and switch', 'opentranslate' )
+							__( 'Save and switch', 'liberonda-translate' )
 						),
-						h( Button, { variant: 'tertiary', onClick: () => setTarget( null ) }, __( 'Stay here', 'opentranslate' ) )
+						h( Button, { variant: 'tertiary', onClick: () => setTarget( null ) }, __( 'Stay here', 'liberonda-translate' ) )
 					)
 				)
 		);
 	}
 
 	const holder = document.createElement( 'div' );
-	holder.className = 'ot-tabs-holder';
+	holder.className = 'lbt-tabs-holder';
 	createRoot( holder ).render( h( Tabs ) );
 	let queued = false;
 	const place = () => {
@@ -227,9 +227,9 @@
 		if ( ! Slot ) {
 			return null;
 		}
-		const fail = ( e ) => setError( e.message || __( 'Something went wrong. Please try again.', 'opentranslate' ) );
+		const fail = ( e ) => setError( e.message || __( 'Something went wrong. Please try again.', 'liberonda-translate' ) );
 		const tab = current();
-		const base = '/opentranslate/v1/post/' + cfg.id + '/' + cfg.lang;
+		const base = '/liberonda-translate/v1/post/' + cfg.id + '/' + cfg.lang;
 		const isLive = tab.exists ? tab.status === 'publish' : ! draft;
 		const setLive = ( value ) => {
 			setError( '' );
@@ -242,7 +242,7 @@
 		};
 		const remove = () => {
 			/* translators: %s: language name. */
-			if ( window.confirm( sprintf( __( 'Delete the %s translation of this page, including its history? The original stays.', 'opentranslate' ), tab.name ) ) ) {
+			if ( window.confirm( sprintf( __( 'Delete the %s translation of this page, including its history? The original stays.', 'liberonda-translate' ), tab.name ) ) ) {
 				wp.apiFetch( { path: base, method: 'DELETE' } )
 					.then( () => {
 						window.location.href = cfg.tabs[ 0 ].editor;
@@ -252,17 +252,17 @@
 		};
 		return h(
 			Slot,
-			{ name: 'opentranslate', title: translating ? tab.name : __( 'Languages', 'opentranslate' ), className: 'ot-panel' },
-			error && h( 'p', { className: 'ot-error', role: 'alert' }, error ),
+			{ name: 'liberonda-translate', title: translating ? tab.name : __( 'Languages', 'liberonda-translate' ), className: 'lbt-panel' },
+			error && h( 'p', { className: 'lbt-error', role: 'alert' }, error ),
 			translating
 				? h(
 						Fragment,
 						null,
-						h( 'p', null, __( 'The title, text, excerpt and address belong to this language. Everything else is shared by all languages.', 'opentranslate' ) ),
+						h( 'p', null, __( 'The title, text, excerpt and address belong to this language. Everything else is shared by all languages.', 'liberonda-translate' ) ),
 						h( ToggleControl, {
 							__nextHasNoMarginBottom: true,
-							label: __( 'Visible to visitors', 'opentranslate' ),
-							help: isLive ? undefined : __( 'Visitors see the original until you turn this on.', 'opentranslate' ),
+							label: __( 'Visible to visitors', 'liberonda-translate' ),
+							help: isLive ? undefined : __( 'Visitors see the original until you turn this on.', 'liberonda-translate' ),
 							checked: isLive,
 							disabled: ! cfg.canPublish,
 							onChange: setLive,
@@ -271,17 +271,17 @@
 							tab.state === 'pending' &&
 							h(
 								'p',
-								{ className: 'ot-error' },
-								__( 'The original changed after this translation was written.', 'opentranslate' ),
+								{ className: 'lbt-error' },
+								__( 'The original changed after this translation was written.', 'liberonda-translate' ),
 								' ',
-								h( Button, { variant: 'link', onClick: () => wp.apiFetch( { path: base, method: 'POST', data: { reviewed: true } } ).then( ( view ) => ( cfg.source = view.hash ) ).then( reload ).catch( fail ) }, __( 'Mark as up to date', 'opentranslate' ) )
+								h( Button, { variant: 'link', onClick: () => wp.apiFetch( { path: base, method: 'POST', data: { reviewed: true } } ).then( ( view ) => ( cfg.source = view.hash ) ).then( reload ).catch( fail ) }, __( 'Mark as up to date', 'liberonda-translate' ) )
 							),
-						h( 'p', null, h( 'a', { href: tab.segments }, __( 'Translate sentence by sentence', 'opentranslate' ) ) ),
-						tab.exists && h( Button, { variant: 'link', isDestructive: true, onClick: remove }, __( 'Delete this translation', 'opentranslate' ) )
+						h( 'p', null, h( 'a', { href: tab.segments }, __( 'Translate sentence by sentence', 'liberonda-translate' ) ) ),
+						tab.exists && h( Button, { variant: 'link', isDestructive: true, onClick: remove }, __( 'Delete this translation', 'liberonda-translate' ) )
 				  )
 				: h(
 						'ul',
-						{ className: 'ot-list' },
+						{ className: 'lbt-list' },
 						tabs
 							.filter( ( item ) => item.code !== cfg.default )
 							.map( ( item ) =>
@@ -289,11 +289,11 @@
 									'li',
 									{ key: item.code },
 									h( 'span', null, item.name, ' ', h( 'small', { className: 'is-' + item.state }, item.label ) ),
-									h( 'a', { href: item.segments, target: '_blank', rel: 'noreferrer' }, __( 'Sentences', 'opentranslate' ) )
+									h( 'a', { href: item.segments, target: '_blank', rel: 'noreferrer' }, __( 'Sentences', 'liberonda-translate' ) )
 								)
 							)
 				  )
 		);
 	}
-	wp.plugins.registerPlugin( 'opentranslate', { render: Panel, icon: 'translation' } );
-} )( window.wp, window.openTranslateEditor );
+	wp.plugins.registerPlugin( 'liberonda-translate', { render: Panel, icon: 'translation' } );
+} )( window.wp, window.liberondaTranslateEditor );

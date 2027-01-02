@@ -2,14 +2,14 @@
 /**
  * Elementor.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate\Compat;
+namespace Liberonda\Translate\Compat;
 
-use OpenTranslate\Admin;
-use OpenTranslate\Plugin;
-use OpenTranslate\Segmenter;
+use Liberonda\Translate\Admin;
+use Liberonda\Translate\Plugin;
+use Liberonda\Translate\Segmenter;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -44,8 +44,8 @@ class Elementor {
 	 * Registers hooks.
 	 */
 	public function hooks() {
-		add_filter( 'opentranslate_text_attributes', array( $this, 'add_text_settings' ) );
-		add_filter( 'opentranslate_source', array( $this, 'filter_source' ), 10, 3 );
+		add_filter( 'liberonda_translate_text_attributes', array( $this, 'add_text_settings' ) );
+		add_filter( 'liberonda_translate_source', array( $this, 'filter_source' ), 10, 3 );
 		add_filter( 'get_post_metadata', array( $this, 'skip_cache' ), 6, 4 );
 		add_filter( 'update_post_metadata', array( $this, 'protect_original' ), 6, 3 );
 		add_filter( 'add_post_metadata', array( $this, 'protect_original' ), 6, 3 );

@@ -2,10 +2,10 @@
 /**
  * Site languages and the current language.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Languages {
 
-	const OPTION = 'opentranslate_languages';
+	const OPTION = 'liberonda_translate_languages';
 
 	/**
 	 * Parsed languages by code.
@@ -92,7 +92,7 @@ class Languages {
 	 * @return bool
 	 */
 	public function is_visible( $code ) {
-		return $code === $this->default_code() || ! empty( $this->get( $code )['live'] ) || ( did_action( 'init' ) && ( current_user_can( 'opentranslate_translate' ) || current_user_can( 'edit_posts' ) ) );
+		return $code === $this->default_code() || ! empty( $this->get( $code )['live'] ) || ( did_action( 'init' ) && ( current_user_can( 'liberonda_translate_translate' ) || current_user_can( 'edit_posts' ) ) );
 	}
 
 	/**
@@ -180,7 +180,7 @@ class Languages {
 		foreach ( $rows as $row ) {
 			$code = self::sanitize_code( $row['code'] ?? '' );
 			if ( ! $code || isset( $clean[ $code ] ) ) {
-				return new \WP_Error( 'opentranslate_code', __( 'Every language needs a unique code made of letters, numbers and hyphens.', 'opentranslate' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'liberonda_translate_code', __( 'Every language needs a unique code made of letters, numbers and hyphens.', 'liberonda-translate' ), array( 'status' => 400 ) );
 			}
 			$locale = preg_replace( '/[^A-Za-z0-9_]/', '', (string) ( $row['locale'] ?? '' ) );
 			$domain = strtolower( preg_replace( '/[^A-Za-z0-9.:-]/', '', (string) ( $row['domain'] ?? '' ) ) );
@@ -197,7 +197,7 @@ class Languages {
 			);
 		}
 		if ( ! $clean ) {
-			return new \WP_Error( 'opentranslate_empty', __( 'At least one language is required.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_empty', __( 'At least one language is required.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		$first                   = key( $clean );
 		$clean[ $first ]['live'] = true;
@@ -209,7 +209,7 @@ class Languages {
 		 *
 		 * @param array[] $clean Languages.
 		 */
-		do_action( 'opentranslate_languages_saved', $clean );
+		do_action( 'liberonda_translate_languages_saved', $clean );
 		return true;
 	}
 

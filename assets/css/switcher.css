@@ -1,4 +1,4 @@
-.opentranslate-switcher ul {
+.lbt-switcher ul {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.25em 1em;
@@ -7,12 +7,12 @@
 	padding: 0;
 }
 
-.opentranslate-switcher li {
+.lbt-switcher li {
 	margin: 0;
 }
 
-.opentranslate-switcher a,
-.opentranslate-switcher summary {
+.lbt-switcher a,
+.lbt-switcher summary {
 	align-items: center;
 	color: inherit;
 	display: inline-flex;
@@ -21,22 +21,22 @@
 	text-decoration: none;
 }
 
-.opentranslate-switcher a:hover {
+.lbt-switcher a:hover {
 	text-decoration: underline;
 }
 
-.opentranslate-switcher .is-current a {
+.lbt-switcher .is-current a {
 	font-weight: 600;
 }
 
-.opentranslate-switcher img {
+.lbt-switcher img {
 	border-radius: 2px;
 	height: 0.9em;
 	width: 1.2em;
 	object-fit: cover;
 }
 
-.opentranslate-switcher .screen-reader-text {
+.lbt-switcher .screen-reader-text {
 	clip-path: inset(50%);
 	height: 1px;
 	overflow: hidden;
@@ -46,21 +46,21 @@
 }
 
 /* A block, so that themes keep it inside the column of the text. */
-.opentranslate-switcher.is-dropdown {
+.lbt-switcher.is-dropdown {
 	display: block;
 	position: relative;
 }
 
-.opentranslate-switcher summary {
+.lbt-switcher summary {
 	cursor: pointer;
 	list-style: none;
 }
 
-.opentranslate-switcher summary::-webkit-details-marker {
+.lbt-switcher summary::-webkit-details-marker {
 	display: none;
 }
 
-.opentranslate-switcher summary::after {
+.lbt-switcher summary::after {
 	border: solid currentcolor;
 	border-width: 0 1.5px 1.5px 0;
 	content: "";
@@ -70,7 +70,7 @@
 	width: 0.35em;
 }
 
-.opentranslate-switcher.is-dropdown ul {
+.lbt-switcher.is-dropdown ul {
 	background: #fff;
 	border-radius: 4px;
 	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
@@ -87,17 +87,17 @@
 	z-index: 100;
 }
 
-.opentranslate-switcher.is-dropdown.is-end ul {
+.lbt-switcher.is-dropdown.is-end ul {
 	inset-inline: auto 0;
 }
 
-.opentranslate-switcher.is-dropdown li a {
+.lbt-switcher.is-dropdown li a {
 	box-sizing: border-box;
 	padding: 0.35em 1em;
 	width: 100%;
 }
 
-.opentranslate-suggestion {
+.lbt-suggestion {
 	align-items: center;
 	background: #1e1e1e;
 	border-radius: 999px;
@@ -112,15 +112,15 @@
 	z-index: 9999;
 }
 
-.opentranslate-suggestion[hidden] {
+.lbt-suggestion[hidden] {
 	display: none;
 }
 
-.opentranslate-suggestion a {
+.lbt-suggestion a {
 	color: inherit;
 }
 
-.opentranslate-suggestion button {
+.lbt-suggestion button {
 	background: none;
 	border: 0;
 	color: inherit;

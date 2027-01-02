@@ -2,10 +2,10 @@
 /**
  * Database schema, activation and removal.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -24,7 +24,7 @@ class Install {
 	 */
 	public static function table( $name ) {
 		global $wpdb;
-		return $wpdb->prefix . 'opentranslate_' . $name;
+		return $wpdb->prefix . 'liberonda_translate_' . $name;
 	}
 
 	/**
@@ -47,7 +47,6 @@ class Install {
 			return;
 		}
 		self::upgrade();
-		Migration::start();
 	}
 
 	/**
@@ -56,7 +55,7 @@ class Install {
 	public static function maybe_upgrade() {
 		add_filter( 'wpmu_drop_tables', array( __CLASS__, 'filter_drop_tables' ) );
 		add_action( 'wp_initialize_site', array( __CLASS__, 'prepare_site' ), 100 );
-		if ( OPENTRANSLATE_DB_VERSION !== get_option( 'opentranslate_db_version' ) ) {
+		if ( LIBERONDA_TRANSLATE_DB_VERSION !== get_option( 'liberonda_translate_db_version' ) ) {
 			self::upgrade();
 		}
 	}
@@ -149,32 +148,32 @@ class Install {
 			)
 		);
 
-		if ( ! get_role( 'opentranslate_translator' ) ) {
+		if ( ! get_role( 'liberonda_translate_translator' ) ) {
 			add_role(
-				'opentranslate_translator',
+				'liberonda_translate_translator',
 				'Translator',
 				array(
 					'read'                    => true,
-					'opentranslate_translate' => true,
+					'liberonda_translate_translate' => true,
 				)
 			);
 		}
 		foreach ( array( 'administrator', 'editor' ) as $name ) {
 			$role = get_role( $name );
 			if ( $role ) {
-				$role->add_cap( 'opentranslate_translate' );
+				$role->add_cap( 'liberonda_translate_translate' );
 			}
 		}
 
 		// Options that do not exist cost a query on every page.
-		add_option( 'opentranslate_settings', array() );
-		add_option( 'opentranslate_texts', array() );
-		if ( false === get_option( 'opentranslate_languages' ) ) {
+		add_option( 'liberonda_translate_settings', array() );
+		add_option( 'liberonda_translate_texts', array() );
+		if ( false === get_option( 'liberonda_translate_languages' ) ) {
 			$locale = get_option( 'WPLANG' );
 			$locale = $locale ? $locale : 'en_US';
-			update_option( 'opentranslate_languages', array( Languages::from_locale( $locale ) ) );
+			update_option( 'liberonda_translate_languages', array( Languages::from_locale( $locale ) ) );
 		}
-		update_option( 'opentranslate_db_version', OPENTRANSLATE_DB_VERSION );
+		update_option( 'liberonda_translate_db_version', LIBERONDA_TRANSLATE_DB_VERSION );
 	}
 
 	/**
@@ -183,7 +182,7 @@ class Install {
 	 * @param \WP_Site $site New site.
 	 */
 	public static function prepare_site( $site ) {
-		if ( ! isset( get_site_option( 'active_sitewide_plugins', array() )[ plugin_basename( OPENTRANSLATE_FILE ) ] ) ) {
+		if ( ! isset( get_site_option( 'active_sitewide_plugins', array() )[ plugin_basename( LIBERONDA_TRANSLATE_FILE ) ] ) ) {
 			return;
 		}
 		switch_to_blog( $site->blog_id );
@@ -207,26 +206,26 @@ class Install {
 	public static function uninstall() {
 		global $wpdb;
 		// Keys are never left behind.
-		delete_option( 'opentranslate_credentials' );
-		$settings = (array) get_option( 'opentranslate_settings', array() );
+		delete_option( 'liberonda_translate_credentials' );
+		$settings = (array) get_option( 'liberonda_translate_settings', array() );
 		if ( empty( $settings['delete_data'] ) ) {
 			return;
 		}
 		foreach ( self::TABLES as $name ) {
 			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', self::table( $name ) ) ); // phpcs:ignore WordPress.DB
 		}
-		foreach ( array( 'languages', 'settings', 'db_version', 'credentials', 'texts', 'migration', 'migration_lock', 'memory_language', 'memory_lock' ) as $option ) {
-			delete_option( 'opentranslate_' . $option );
+		foreach ( array( 'languages', 'settings', 'db_version', 'credentials', 'texts', 'memory_language', 'memory_lock' ) as $option ) {
+			delete_option( 'liberonda_translate_' . $option );
 		}
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'opentranslate_texts_' ) . '%' ) ); // phpcs:ignore WordPress.DB
-		$like = $wpdb->esc_like( 'transient_opentranslate_' ) . '%';
-		$time = $wpdb->esc_like( 'transient_timeout_opentranslate_' ) . '%';
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'liberonda_translate_texts_' ) . '%' ) ); // phpcs:ignore WordPress.DB
+		$like = $wpdb->esc_like( 'transient_liberonda_translate_' ) . '%';
+		$time = $wpdb->esc_like( 'transient_timeout_liberonda_translate_' ) . '%';
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", '\_' . $like, '\_' . $time ) ); // phpcs:ignore WordPress.DB
-		remove_role( 'opentranslate_translator' );
+		remove_role( 'liberonda_translate_translator' );
 		foreach ( array( 'administrator', 'editor' ) as $name ) {
 			$role = get_role( $name );
 			if ( $role ) {
-				$role->remove_cap( 'opentranslate_translate' );
+				$role->remove_cap( 'liberonda_translate_translate' );
 			}
 		}
 	}

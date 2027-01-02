@@ -9,7 +9,7 @@ $compose exec -T -u root cli sh -c 'echo memory_limit=512M > /usr/local/etc/php/
 wp() { $compose exec -T cli wp "$@"; }
 until $compose exec -T cli test -f wp-config.php; do sleep 1; done
 if ! wp core is-installed 2>/dev/null; then
-	wp core install --url="http://localhost:${OT_PORT:-8130}" --title="Test site" --admin_user=admin --admin_password=admin --admin_email=admin@example.test --skip-email
+	wp core install --url="http://localhost:${LIBERONDA_TRANSLATE_PORT:-8130}" --title="Test site" --admin_user=admin --admin_password=admin --admin_email=admin@example.test --skip-email
 	wp rewrite structure '/%postname%/'
 fi
-wp plugin activate opentranslate
+wp plugin activate liberonda-translate

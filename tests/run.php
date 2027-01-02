@@ -1,10 +1,10 @@
 <?php
 /**
- * Test runner. Usage: wp eval-file wp-content/plugins/opentranslate/tests/run.php [case...]
+ * Test runner. Usage: wp eval-file wp-content/plugins/liberonda-translate/tests/run.php [case...]
  *
  * Runs against the disposable site of docker-compose.test.yml: it creates and deletes content.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
 // phpcs:ignoreFile -- Test code.
@@ -13,7 +13,7 @@ if ( 'local' !== wp_get_environment_type() ) {
 	WP_CLI::error( 'Tests only run on a local environment.' );
 }
 
-final class OT_Test {
+final class Liberonda_Translate_Test {
 	public static $pass = 0;
 	public static $fail = array();
 
@@ -81,10 +81,10 @@ final class OT_Test {
 }
 
 wp_set_current_user( 1 );
-if ( ! get_option( 'ot_test_ready' ) ) {
-	$l = OpenTranslate\Plugin::languages();
-	$l->save( array( OpenTranslate\Languages::from_locale( 'en_US' ), OpenTranslate\Languages::from_locale( 'it_IT' ), OpenTranslate\Languages::from_locale( 'de_DE' ) ) );
-	update_option( 'ot_test_ready', 1 );
+if ( ! get_option( 'liberonda_translate_test_ready' ) ) {
+	$l = Liberonda\Translate\Plugin::languages();
+	$l->save( array( Liberonda\Translate\Languages::from_locale( 'en_US' ), Liberonda\Translate\Languages::from_locale( 'it_IT' ), Liberonda\Translate\Languages::from_locale( 'de_DE' ) ) );
+	update_option( 'liberonda_translate_test_ready', 1 );
 }
 
 // WooCommerce and Elementor send the first visit to the dashboard after activation to their setup.
@@ -95,20 +95,20 @@ $log    = WP_CONTENT_DIR . '/debug.log';
 $before = file_exists( $log ) ? filesize( $log ) : 0;
 $cases  = $args ? $args : array_map( static function ( $f ) { return basename( $f, '.php' ); }, glob( __DIR__ . '/cases/*.php' ) );
 foreach ( $cases as $case ) {
-	$n = OT_Test::$pass;
-	$f = count( OT_Test::$fail );
+	$n = Liberonda_Translate_Test::$pass;
+	$f = count( Liberonda_Translate_Test::$fail );
 	$t = microtime( true );
 	require __DIR__ . "/cases/$case.php";
-	WP_CLI::log( sprintf( '%-14s %3d passed %3d failed  %.1fs', $case, OT_Test::$pass - $n, count( OT_Test::$fail ) - $f, microtime( true ) - $t ) );
+	WP_CLI::log( sprintf( '%-14s %3d passed %3d failed  %.1fs', $case, Liberonda_Translate_Test::$pass - $n, count( Liberonda_Translate_Test::$fail ) - $f, microtime( true ) - $t ) );
 }
 clearstatcache();
 if ( file_exists( $log ) && filesize( $log ) > $before ) {
-	$noise = array_filter( explode( "\n", (string) file_get_contents( $log, false, null, $before ) ), static function ( $line ) { return false !== stripos( $line, 'opentranslate' ); } );
+	$noise = array_filter( explode( "\n", (string) file_get_contents( $log, false, null, $before ) ), static function ( $line ) { return false !== stripos( $line, 'liberonda' ); } );
 	if ( $noise ) {
-		OT_Test::$fail[] = "PHP log mentions the plugin:\n      " . implode( "\n      ", array_slice( array_unique( $noise ), 0, 5 ) );
+		Liberonda_Translate_Test::$fail[] = "PHP log mentions the plugin:\n      " . implode( "\n      ", array_slice( array_unique( $noise ), 0, 5 ) );
 	}
 }
-foreach ( OT_Test::$fail as $message ) {
+foreach ( Liberonda_Translate_Test::$fail as $message ) {
 	WP_CLI::log( '  FAIL ' . $message );
 }
-OT_Test::$fail ? WP_CLI::error( count( OT_Test::$fail ) . ' failed, ' . OT_Test::$pass . ' passed' ) : WP_CLI::success( OT_Test::$pass . ' passed' );
+Liberonda_Translate_Test::$fail ? WP_CLI::error( count( Liberonda_Translate_Test::$fail ) . ' failed, ' . Liberonda_Translate_Test::$pass . ' passed' ) : WP_CLI::success( Liberonda_Translate_Test::$pass . ' passed' );

@@ -2,10 +2,10 @@
 /**
  * Splits content into translatable sentences and puts it back together.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -39,7 +39,7 @@ class Segmenter {
 			 * @param string[] $keys Names.
 			 */
 			$keys = (array) apply_filters(
-				'opentranslate_text_attributes',
+				'liberonda_translate_text_attributes',
 				array( 'label', 'placeholder', 'buttonText', 'text', 'title', 'heading', 'subheading', 'subtitle', 'description', 'caption', 'alt', 'content', 'moreText', 'noResultsText', 'prefix', 'suffix', 'summary', 'message', 'editor', 'title_text', 'description_text', 'button_text', 'tab_title', 'tab_content', 'alert_title', 'alert_description', 'testimonial_content', 'testimonial_name', 'testimonial_job', 'inner_text', 'before_text', 'highlighted_text', 'after_text', 'link_text', 'html', 'item_title', 'textContent' )
 			);
 			$keys = array_flip( $keys );

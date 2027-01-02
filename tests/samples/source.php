@@ -1,16 +1,16 @@
 <?php
 // phpcs:ignoreFile -- Test code.
 /**
- * A small plugin whose objects are translated through OpenTranslate. The tests load it themselves,
- * and as a must-use plugin for requests to the site. Everything is in the option "ot_sample":
+ * A small plugin whose objects are translated through Liberonda Translate. The tests load it themselves,
+ * and as a must-use plugin for requests to the site. Everything is in the option "liberonda_translate_sample":
  * id => title, lang, texts (path => text, label, html), done (language => path => text, of).
- * The option "ot_sample_fault" makes a callback fail: "items:throw", "texts:null", "save:error"...
+ * The option "liberonda_translate_sample_fault" makes a callback fail: "items:throw", "texts:null", "save:error"...
  */
 
-add_action( 'opentranslate_register_sources', static function () {
-	$all   = static function () { return (array) get_option( 'ot_sample', array() ); };
+add_action( 'liberonda_translate_register_sources', static function () {
+	$all   = static function () { return (array) get_option( 'liberonda_translate_sample', array() ); };
 	$fault = static function ( $name ) {
-		list( $where, $what ) = explode( ':', get_option( 'ot_sample_fault', '' ) . ':' );
+		list( $where, $what ) = explode( ':', get_option( 'liberonda_translate_sample_fault', '' ) . ':' );
 		if ( $where !== $name ) { return false; }
 		if ( 'throw' === $what ) { throw new RuntimeException( "Broken $name <script>alert(1)</script>" ); }
 		if ( 'type' === $what ) { strlen( array() ); }
@@ -25,7 +25,7 @@ add_action( 'opentranslate_register_sources', static function () {
 	};
 	$with = static function ( $name, $callback ) use ( $fault, $answers ) {
 		return static function ( ...$args ) use ( $name, $callback, $fault, $answers ) {
-			$GLOBALS['ot_sample_calls'][] = array( $name, $args );
+			$GLOBALS['liberonda_translate_sample_calls'][] = array( $name, $args );
 			$what = $fault( $name );
 			return $what ? $answers[ $what ] : $callback( ...$args );
 		};
@@ -33,7 +33,7 @@ add_action( 'opentranslate_register_sources', static function () {
 	$args = array(
 		'label'    => 'Samples',
 		'singular' => 'Sample',
-		'live'     => 'draft' !== get_option( 'ot_sample_save' ),
+		'live'     => 'draft' !== get_option( 'liberonda_translate_sample_save' ),
 		'items'    => $with( 'items', static function ( array $query ) use ( $all, $state ) {
 			$list = $all();
 			if ( $query['ids'] ) { $list = array_intersect_key( $list, array_flip( $query['ids'] ) ); }
@@ -64,23 +64,23 @@ add_action( 'opentranslate_register_sources', static function () {
 				if ( ( $list[ $id ]['texts'][ $path ]['text'] ?? null ) !== $sources[ $path ] ) { return new WP_Error( 'sample_changed', 'Changed meanwhile.', array( 'status' => 409 ) ); }
 				if ( '' === $text ) { unset( $list[ $id ]['done'][ $lang ][ $path ] ); } else { $list[ $id ]['done'][ $lang ][ $path ] = array( 'text' => $text, 'of' => $sources[ $path ] ); }
 			}
-			update_option( 'ot_sample', $list, false );
+			update_option( 'liberonda_translate_sample', $list, false );
 			return true;
 		} ),
 		'can'      => $with( 'can', static function ( int $id ) use ( $all ) {
 			$row = $all()[ $id ] ?? null;
-			return $row && ( current_user_can( 'manage_options' ) || ( empty( $row['secret'] ) && current_user_can( 'opentranslate_translate' ) ) );
+			return $row && ( current_user_can( 'manage_options' ) || ( empty( $row['secret'] ) && current_user_can( 'liberonda_translate_translate' ) ) );
 		} ),
 	);
-	$GLOBALS['ot_sample_registered'] = array(
-		'good'     => OpenTranslate\API::register_source( 'sample', $args ),
-		'again'    => @OpenTranslate\API::register_source( 'sample', $args ),
-		'post'     => @OpenTranslate\API::register_source( 'post', $args ),
-		'page'     => @OpenTranslate\API::register_source( 'page', $args ),
-		'long'     => @OpenTranslate\API::register_source( str_repeat( 'a', 21 ), $args ),
-		'odd'      => @OpenTranslate\API::register_source( "Sam/ple\n", $args ),
-		'no label' => @OpenTranslate\API::register_source( 'nolabel', array( 'label' => '<b></b>' ) + $args ),
-		'no can'   => @OpenTranslate\API::register_source( 'nocan', array( 'can' => 'nothing_like_this' ) + $args ),
+	$GLOBALS['liberonda_translate_sample_registered'] = array(
+		'good'     => Liberonda\Translate\API::register_source( 'sample', $args ),
+		'again'    => @Liberonda\Translate\API::register_source( 'sample', $args ),
+		'post'     => @Liberonda\Translate\API::register_source( 'post', $args ),
+		'page'     => @Liberonda\Translate\API::register_source( 'page', $args ),
+		'long'     => @Liberonda\Translate\API::register_source( str_repeat( 'a', 21 ), $args ),
+		'odd'      => @Liberonda\Translate\API::register_source( "Sam/ple\n", $args ),
+		'no label' => @Liberonda\Translate\API::register_source( 'nolabel', array( 'label' => '<b></b>' ) + $args ),
+		'no can'   => @Liberonda\Translate\API::register_source( 'nocan', array( 'can' => 'nothing_like_this' ) + $args ),
 	);
 } );
 // What the tests break on purpose is not a problem of the plugin.

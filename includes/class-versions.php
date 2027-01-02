@@ -2,10 +2,10 @@
 /**
  * Stored language versions of posts and terms.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -26,7 +26,7 @@ class Versions {
 	 */
 	private $lists = array();
 
-	const GROUP         = 'opentranslate';
+	const GROUP         = 'liberonda_translate';
 	const HISTORY_LIMIT = 10;
 
 	/**
@@ -106,7 +106,7 @@ class Versions {
 		 * @param int         $id     Object ID.
 		 * @param string      $lang   Language code.
 		 */
-		return apply_filters( 'opentranslate_served_version', $row && 'publish' === $row->status && Plugin::languages()->is_visible( $lang ) ? $row : null, $type, $id, $lang );
+		return apply_filters( 'liberonda_translate_served_version', $row && 'publish' === $row->status && Plugin::languages()->is_visible( $lang ) ? $row : null, $type, $id, $lang );
 	}
 
 	/**
@@ -156,7 +156,7 @@ class Versions {
 			$row = $this->summary( $type, $id )[ $lang ] ?? null;
 			$row = $row && 'publish' === $row->status && Plugin::languages()->is_visible( $lang ) ? $row : null;
 			/** This filter is documented in published(). The version has no texts here. */
-			$row = apply_filters( 'opentranslate_served_version', $row, $type, $id, $lang );
+			$row = apply_filters( 'liberonda_translate_served_version', $row, $type, $id, $lang );
 		}
 		return $row ? (string) $row->slug : '';
 	}
@@ -249,7 +249,7 @@ class Versions {
 		global $wpdb;
 		$languages = Plugin::languages();
 		if ( ! $languages->get( $lang ) || $lang === $languages->default_code() ) {
-			return new \WP_Error( 'opentranslate_language', __( 'This language cannot store a version.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_language', __( 'This language cannot store a version.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		$old  = $this->whole( $type, $id, $lang );
 		$base = $old ? (array) $old : array(
@@ -312,7 +312,7 @@ class Versions {
 		// phpcs:enable
 		$this->clean( $type, $id );
 		if ( false === $result ) {
-			return new \WP_Error( 'opentranslate_db', __( 'The translation could not be saved.', 'opentranslate' ), array( 'status' => 500 ) );
+			return new \WP_Error( 'liberonda_translate_db', __( 'The translation could not be saved.', 'liberonda-translate' ), array( 'status' => 500 ) );
 		}
 		/**
 		 * Fires after a version is saved.
@@ -321,7 +321,7 @@ class Versions {
 		 * @param int    $id   Object ID.
 		 * @param string $lang Language code.
 		 */
-		do_action( 'opentranslate_version_saved', $type, $id, $lang );
+		do_action( 'liberonda_translate_version_saved', $type, $id, $lang );
 		return $this->get( $type, $id, $lang );
 	}
 
@@ -345,7 +345,7 @@ class Versions {
 			$wpdb->delete( Install::table( $table ), $where ); // phpcs:ignore WordPress.DB
 		}
 		$this->clean( $type, $id );
-		do_action( 'opentranslate_version_deleted', $type, $id, $lang );
+		do_action( 'liberonda_translate_version_deleted', $type, $id, $lang );
 	}
 
 	/**
@@ -573,7 +573,7 @@ class Versions {
 		static $all = array();
 		$site       = get_current_blog_id();
 		$patterns   = $all[ $site ] ?? null;
-		if ( null === $patterns || did_action( 'opentranslate_reset_meta' ) ) {
+		if ( null === $patterns || did_action( 'liberonda_translate_reset_meta' ) ) {
 			$list = array(
 				'_yoast_wpseo_title',
 				'_yoast_wpseo_metadesc',
@@ -608,7 +608,7 @@ class Versions {
 			 *
 			 * @param string[] $list Meta keys.
 			 */
-			$list         = (array) apply_filters( 'opentranslate_meta_keys', $list );
+			$list         = (array) apply_filters( 'liberonda_translate_meta_keys', $list );
 			$patterns     = $list ? '/^(?:' . implode(
 				'|',
 				array_map(

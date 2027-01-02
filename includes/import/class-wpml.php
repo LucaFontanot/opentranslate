@@ -2,12 +2,12 @@
 /**
  * Imports from WPML.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate\Import;
+namespace Liberonda\Translate\Import;
 
-use OpenTranslate\Plugin;
+use Liberonda\Translate\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -128,7 +128,7 @@ class Wpml extends Base {
 		}
 		if ( $missing ) {
 			/* translators: %s: list of custom field names. */
-			$this->notes[] = sprintf( __( 'WPML also translates these custom fields: %s. Those that hold text are imported only if you add them to the translatable fields in the settings before the import.', 'opentranslate' ), implode( ', ', $missing ) );
+			$this->notes[] = sprintf( __( 'WPML also translates these custom fields: %s. Those that hold text are imported only if you add them to the translatable fields in the settings before the import.', 'liberonda-translate' ), implode( ', ', $missing ) );
 		}
 	}
 
@@ -211,11 +211,11 @@ class Wpml extends Base {
 		$settings = self::option( 'icl_sitepress_settings' );
 		$mode     = (int) ( $settings['language_negotiation_type'] ?? 1 );
 		if ( 2 === $mode ) {
-			$this->note_addresses( __( 'one domain or subdomain for each language', 'opentranslate' ) );
+			$this->note_addresses( __( 'one domain or subdomain for each language', 'liberonda-translate' ) );
 		} elseif ( 3 === $mode ) {
-			$this->note_addresses( __( 'the language is a parameter (?lang=)', 'opentranslate' ) );
+			$this->note_addresses( __( 'the language is a parameter (?lang=)', 'liberonda-translate' ) );
 		} elseif ( ! empty( $settings['urls']['directory_for_default_language'] ) ) {
-			$this->note_addresses( __( 'the default language has a prefix too', 'opentranslate' ) );
+			$this->note_addresses( __( 'the default language has a prefix too', 'liberonda-translate' ) );
 		}
 	}
 }

@@ -2,10 +2,10 @@
 /**
  * Language switcher: function, shortcode, block and menu item.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,8 +18,7 @@ class Switcher {
 	 * Registers hooks.
 	 */
 	public function hooks() {
-		add_shortcode( 'opentranslate_switcher', array( $this, 'render' ) );
-		add_action( 'init', array( $this, 'register_old' ), 20 );
+		add_shortcode( 'liberonda_translate_switcher', array( $this, 'render' ) );
 		add_action( 'init', array( $this, 'register' ) );
 		add_filter( 'wp_get_nav_menu_items', array( $this, 'expand_menu_item' ), 20 );
 		add_filter( 'render_block_core/navigation-link', array( $this, 'expand_navigation_link' ), 60, 2 );
@@ -30,19 +29,19 @@ class Switcher {
 	 * Registers assets and the block.
 	 */
 	public function register() {
-		wp_register_style( 'opentranslate-switcher', OPENTRANSLATE_URL . 'assets/css/switcher.css', array(), OPENTRANSLATE_VERSION );
-		wp_register_script( 'opentranslate-switcher', OPENTRANSLATE_URL . 'assets/js/switcher.js', array(), OPENTRANSLATE_VERSION, array( 'strategy' => 'defer', 'in_footer' => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
-		wp_register_script( 'opentranslate-switcher-block', OPENTRANSLATE_URL . 'assets/js/switcher-block.js', array( 'wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-i18n', 'wp-server-side-render' ), OPENTRANSLATE_VERSION, true );
-		wp_set_script_translations( 'opentranslate-switcher-block', 'opentranslate' );
+		wp_register_style( 'liberonda_translate_switcher', LIBERONDA_TRANSLATE_URL . 'assets/css/switcher.css', array(), LIBERONDA_TRANSLATE_VERSION );
+		wp_register_script( 'liberonda_translate_switcher', LIBERONDA_TRANSLATE_URL . 'assets/js/switcher.js', array(), LIBERONDA_TRANSLATE_VERSION, array( 'strategy' => 'defer', 'in_footer' => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+		wp_register_script( 'liberonda_translate_switcher_block', LIBERONDA_TRANSLATE_URL . 'assets/js/switcher-block.js', array( 'wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-i18n', 'wp-server-side-render' ), LIBERONDA_TRANSLATE_VERSION, true );
+		wp_set_script_translations( 'liberonda_translate_switcher_block', 'liberonda-translate' );
 		register_block_type(
-			'opentranslate/switcher',
+			'liberonda-translate/switcher',
 			array(
 				'api_version'     => 3,
-				'title'           => __( 'Language switcher', 'opentranslate' ),
+				'title'           => __( 'Language switcher', 'liberonda-translate' ),
 				'category'        => 'widgets',
 				'icon'            => 'translation',
-				'editor_script'   => 'opentranslate-switcher-block',
-				'style'           => 'opentranslate-switcher',
+				'editor_script'   => 'liberonda_translate_switcher_block',
+				'style'           => 'liberonda_translate_switcher',
 				'supports'        => array(
 					'html'       => false,
 					'align'      => true,
@@ -70,49 +69,6 @@ class Switcher {
 	}
 
 	/**
-	 * Keeps the shortcode and the block of the earlier plugin working in pages that have them.
-	 */
-	public function register_old() {
-		$render = function ( $args ) {
-			return $this->render( self::old_arguments( (array) $args ) );
-		};
-		if ( ! shortcode_exists( 'wpot_switcher' ) ) {
-			add_shortcode( 'wpot_switcher', $render );
-		}
-		if ( ! \WP_Block_Type_Registry::get_instance()->is_registered( 'wpot/language-switcher' ) ) {
-			register_block_type(
-				'wpot/language-switcher',
-				array(
-					'api_version'     => 3,
-					'supports'        => array( 'inserter' => false ),
-					'attributes'      => array(
-						'display'   => array( 'type' => 'string', 'default' => 'list' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
-						'showFlags' => array( 'type' => 'boolean', 'default' => false ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
-						'showNames' => array( 'type' => 'boolean', 'default' => true ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
-					),
-					'render_callback' => $render,
-				)
-			);
-		}
-	}
-
-	/**
-	 * Turns the options of the earlier switcher into those of render().
-	 *
-	 * @param array $args display, show_flags or showFlags, show_names or showNames.
-	 * @return string[] style, flags, names.
-	 */
-	public static function old_arguments( array $args ) {
-		$flags = wp_validate_boolean( $args['show_flags'] ?? $args['showFlags'] ?? false );
-		$names = wp_validate_boolean( $args['show_names'] ?? $args['showNames'] ?? true );
-		return array(
-			'style' => 'dropdown' === ( $args['display'] ?? '' ) ? 'dropdown' : 'list',
-			'flags' => $flags ? '1' : '0',
-			'names' => $names ? 'full' : ( $flags ? 'none' : 'code' ),
-		);
-	}
-
-	/**
 	 * Languages with the URL of the current page.
 	 *
 	 * @return array[]
@@ -131,7 +87,7 @@ class Switcher {
 				'name'       => $language['name'],
 				'locale'     => $language['locale'],
 				'tag'        => $languages->tag( $code ),
-				'flag'       => $language['flag'] ? OPENTRANSLATE_URL . 'assets/svg/' . $language['flag'] . '.svg' : '',
+				'flag'       => $language['flag'] ? LIBERONDA_TRANSLATE_URL . 'assets/svg/' . $language['flag'] . '.svg' : '',
 				'rtl'        => $language['rtl'],
 				'url'        => did_action( 'wp' ) ? Plugin::get( 'links' )->current_in( $code ) : $languages->in( $code, $home ),
 				'current'    => $languages->current() === $code,
@@ -143,7 +99,7 @@ class Switcher {
 		 *
 		 * @param array[] $items Languages.
 		 */
-		return (array) apply_filters( 'opentranslate_switcher_items', $items );
+		return (array) apply_filters( 'liberonda_translate_switcher_items', $items );
 	}
 
 	/**
@@ -162,14 +118,14 @@ class Switcher {
 				'hide_untranslated' => '0',
 			),
 			(array) $args,
-			'opentranslate_switcher'
+			'liberonda_translate_switcher'
 		);
 		$items = $this->items();
 		if ( count( $items ) < 2 ) {
 			return '';
 		}
 		$flags = wp_validate_boolean( $args['flags'] );
-		wp_enqueue_style( 'opentranslate-switcher' );
+		wp_enqueue_style( 'liberonda_translate_switcher' );
 
 		// Someone who previews a hidden language does not find it in the list.
 		$current = '<span>' . esc_html( Plugin::languages()->get( Plugin::languages()->current() )['name'] ) . '</span>';
@@ -197,16 +153,16 @@ class Switcher {
 		if ( '' === $links ) {
 			return '';
 		}
-		$label = esc_html__( 'Language', 'opentranslate' );
+		$label = esc_html__( 'Language', 'liberonda-translate' );
 		if ( 'dropdown' === $args['style'] ) {
-			wp_enqueue_script( 'opentranslate-switcher' );
-			return '<details class="opentranslate-switcher is-dropdown"><summary><span class="screen-reader-text">' . $label . ': </span>' . $current . '</summary><ul>' . $links . '</ul></details>';
+			wp_enqueue_script( 'liberonda_translate_switcher' );
+			return '<details class="lbt-switcher is-dropdown"><summary><span class="screen-reader-text">' . $label . ': </span>' . $current . '</summary><ul>' . $links . '</ul></details>';
 		}
-		return '<nav class="opentranslate-switcher is-list" aria-label="' . esc_attr( $label ) . '"><ul>' . $links . '</ul></nav>';
+		return '<nav class="lbt-switcher is-list" aria-label="' . esc_attr( $label ) . '"><ul>' . $links . '</ul></nav>';
 	}
 
 	/**
-	 * Replaces a menu item whose URL is "#opentranslate" with the languages.
+	 * Replaces a menu item whose URL is "#liberonda-translate" with the languages.
 	 *
 	 * @param object[] $items Items.
 	 * @return object[]
@@ -218,7 +174,7 @@ class Switcher {
 		$out   = array();
 		$order = 0;
 		foreach ( $items as $item ) {
-			if ( ! isset( $item->url ) || '#opentranslate' !== $item->url ) {
+			if ( ! isset( $item->url ) || '#liberonda-translate' !== $item->url ) {
 				$item->menu_order = ++$order;
 				$out[]            = $item;
 				continue;
@@ -230,7 +186,7 @@ class Switcher {
 				$copy->title            = esc_html( $language['name'] );
 				$copy->url              = $language['url'];
 				$copy->menu_order       = ++$order;
-				$copy->classes          = array_merge( (array) $item->classes, array( 'opentranslate-item' ), $language['current'] ? array( 'current-lang' ) : array() );
+				$copy->classes          = array_merge( (array) $item->classes, array( 'lbt-item' ), $language['current'] ? array( 'current-lang' ) : array() );
 				$copy->menu_item_parent = $item->menu_item_parent;
 				$out[]                  = $copy;
 			}
@@ -246,7 +202,7 @@ class Switcher {
 	 * @return string
 	 */
 	public function expand_navigation_link( $html, $block ) {
-		if ( '#opentranslate' !== ( $block['attrs']['url'] ?? '' ) ) {
+		if ( '#liberonda-translate' !== ( $block['attrs']['url'] ?? '' ) ) {
 			return $html;
 		}
 		$out = '';
@@ -294,14 +250,14 @@ class Switcher {
 		if ( ! $data ) {
 			return;
 		}
-		wp_enqueue_style( 'opentranslate-switcher' );
-		wp_enqueue_script( 'opentranslate-switcher' );
+		wp_enqueue_style( 'liberonda_translate_switcher' );
+		wp_enqueue_script( 'liberonda_translate_switcher' );
 		printf(
-			'<div class="opentranslate-suggestion" role="region" aria-label="%4$s" hidden data-current="%1$s" data-languages="%2$s"><a href="#"></a><button type="button" aria-label="%3$s">&times;</button></div>',
+			'<div class="lbt-suggestion" role="region" aria-label="%4$s" hidden data-current="%1$s" data-languages="%2$s"><a href="#"></a><button type="button" aria-label="%3$s">&times;</button></div>',
 			esc_attr( strtolower( Plugin::languages()->tag( Plugin::languages()->current() ) ) ),
 			esc_attr( wp_json_encode( $data ) ),
-			esc_attr__( 'Close', 'opentranslate' ),
-			esc_attr__( 'Language', 'opentranslate' )
+			esc_attr__( 'Close', 'liberonda-translate' ),
+			esc_attr__( 'Language', 'liberonda-translate' )
 		);
 	}
 }

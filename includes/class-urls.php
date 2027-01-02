@@ -2,10 +2,10 @@
 /**
  * Adds, removes and reads the language in URLs.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -80,7 +80,7 @@ class Urls {
 		}
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( $_SERVER['REQUEST_METHOD'] ) : '';
 		if ( 'get' === $method ) {
-			wp_safe_redirect( admin_url( $GLOBALS['pagenow'] ), 302, 'OpenTranslate' );
+			wp_safe_redirect( admin_url( $GLOBALS['pagenow'] ), 302, 'Liberonda Translate' );
 			exit;
 		}
 	}
@@ -386,7 +386,7 @@ class Urls {
 		if ( false !== $value || Plugin::languages()->is_default() || wp_using_ext_object_cache() ) {
 			return $value;
 		}
-		$own = get_transient( 'opentranslate_styles_' . Plugin::languages()->current() );
+		$own = get_transient( 'liberonda_translate_styles_' . Plugin::languages()->current() );
 		return is_array( $own ) ? $own : array(
 			'hash'   => '',
 			'blocks' => array(),
@@ -404,7 +404,7 @@ class Urls {
 		if ( Plugin::languages()->is_default() ) {
 			return $value;
 		}
-		set_transient( 'opentranslate_styles_' . Plugin::languages()->current(), $value );
+		set_transient( 'liberonda_translate_styles_' . Plugin::languages()->current(), $value );
 		return $old;
 	}
 

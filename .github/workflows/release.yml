@@ -1,7 +1,7 @@
 name: Release
 
 # Pushing a tag such as v1.2.3 checks the plugin, publishes a GitHub release with
-# opentranslate.zip and then sends the same package to WordPress.org.
+# liberonda-translate.zip and then sends the same package to WordPress.org.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
@@ -49,7 +49,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           bin/check-release.sh "$GITHUB_REF_NAME" > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/opentranslate.zip --verify-tag --title "OpenTranslate ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" dist/liberonda-translate.zip --verify-tag --title "Liberonda Translate ${GITHUB_REF_NAME#v}" --notes-file notes.md
 
   # Off until the plugin is approved: set the repository variable WORDPRESS_ORG_DEPLOY to true
   # and add the secrets SVN_USERNAME and SVN_PASSWORD to the environment "wordpress-org".
@@ -61,7 +61,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: wordpress-org
-      url: https://wordpress.org/plugins/opentranslate/
+      url: https://wordpress.org/plugins/liberonda-translate/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,15 +70,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "$GITHUB_REF_NAME" --pattern opentranslate.zip --dir release
-          unzip -q release/opentranslate.zip -d package
-          if grep -q 'REPLACE-WITH' package/opentranslate/readme.txt; then
+          gh release download "$GITHUB_REF_NAME" --pattern liberonda-translate.zip --dir release
+          unzip -q release/liberonda-translate.zip -d package
+          if grep -q 'REPLACE-WITH' package/liberonda-translate/readme.txt; then
             echo '::error::Write the WordPress.org user name in "Contributors" of readme.txt.'
             exit 1
           fi
       - uses: 10up/action-wordpress-plugin-deploy@54bd289b8525fd23a5c365ec369185f2966529c2 # 2.3.0
         env:
-          SLUG: opentranslate
-          BUILD_DIR: package/opentranslate
+          SLUG: liberonda-translate
+          BUILD_DIR: package/liberonda-translate
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}

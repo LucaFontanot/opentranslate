@@ -2,10 +2,10 @@
 /**
  * Translation memory.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -22,12 +22,12 @@ class Memory {
 	 * Option with the default language the plain hashes belong to: code, locale, and done, which is
 	 * false while the sentences are filed again.
 	 */
-	const FILED = 'opentranslate_memory_language';
+	const FILED = 'liberonda_translate_memory_language';
 
 	/**
 	 * Lock for databases without GET_LOCK().
 	 */
-	const LOCK = 'opentranslate_memory_lock';
+	const LOCK = 'liberonda_translate_memory_lock';
 
 	/**
 	 * Whether this request has waited for another process in vain. It does not wait again.
@@ -115,7 +115,7 @@ class Memory {
 	 */
 	public function store( $lang, array $pairs, $from = '', $force = false ) {
 		global $wpdb;
-		if ( ! $force && get_current_user_id() && ! current_user_can( 'opentranslate_translate' ) ) {
+		if ( ! $force && get_current_user_id() && ! current_user_can( 'liberonda_translate_translate' ) ) {
 			return false;
 		}
 		if ( ! $this->is_filed() ) {
@@ -249,7 +249,7 @@ class Memory {
 	private function lock() {
 		global $wpdb;
 		// The database frees this one when the process that holds it dies.
-		$name  = 'ot_' . md5( DB_NAME . Install::table( 'memory' ) );
+		$name  = 'liberonda_translate_' . md5( DB_NAME . Install::table( 'memory' ) );
 		$quiet = $wpdb->suppress_errors( true );
 		$got   = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, %d )', $name, $this->has_waited ? 0 : 10 ) ); // phpcs:ignore WordPress.DB
 		$wpdb->suppress_errors( $quiet );
@@ -277,7 +277,7 @@ class Memory {
 	 */
 	private function unlock( $lock ) {
 		global $wpdb;
-		if ( 0 === strpos( $lock, 'ot_' ) ) {
+		if ( 0 === strpos( $lock, 'liberonda_translate_' ) ) {
 			$wpdb->query( $wpdb->prepare( 'DO RELEASE_LOCK( %s )', $lock ) ); // phpcs:ignore WordPress.DB
 		} else {
 			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", self::LOCK, $lock ) ); // phpcs:ignore WordPress.DB

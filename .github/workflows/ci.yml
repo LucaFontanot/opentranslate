@@ -32,7 +32,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
-      - run: find opentranslate.php uninstall.php includes -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: find liberonda-translate.php uninstall.php includes -name '*.php' -print0 | xargs -0 -n1 php -l
 
   phpcs:
     name: Coding standards
@@ -59,15 +59,15 @@ jobs:
         with:
           persist-credentials: false
       - run: bin/build.sh
-      - run: unzip -q dist/opentranslate.zip -d package
+      - run: unzip -q dist/liberonda-translate.zip -d package
       - uses: WordPress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1.1.9
         with:
-          build-dir: package/opentranslate
-          slug: opentranslate
+          build-dir: package/liberonda-translate
+          slug: liberonda-translate
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package
-          path: dist/opentranslate.zip
+          path: dist/liberonda-translate.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -108,7 +108,7 @@ jobs:
         run: >
           docker compose -f docker-compose.test.yml exec -T cli
           php -d memory_limit=1G /usr/local/bin/wp eval-file
-          wp-content/plugins/opentranslate/tests/run.php ${{ matrix.case }}
+          wp-content/plugins/liberonda-translate/tests/run.php ${{ matrix.case }}
       - name: Show logs
         if: failure()
         run: |

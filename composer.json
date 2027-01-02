@@ -1,8 +1,11 @@
 {
-    "name": "opentranslate/opentranslate",
+    "name": "lucafontanot/liberonda-translate",
     "description": "Free multilingual plugin for WordPress. Composer is used for development tools only.",
     "type": "wordpress-plugin",
     "license": "GPL-2.0-or-later",
+    "authors": [
+        { "name": "Luca Fontanot" }
+    ],
     "require-dev": {
         "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
         "phpcompatibility/phpcompatibility-wp": "^2.1",

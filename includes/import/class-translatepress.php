@@ -2,14 +2,14 @@
 /**
  * Imports from TranslatePress.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate\Import;
+namespace Liberonda\Translate\Import;
 
-use OpenTranslate\Linked;
-use OpenTranslate\Plugin;
-use OpenTranslate\Segmenter;
+use Liberonda\Translate\Linked;
+use Liberonda\Translate\Plugin;
+use Liberonda\Translate\Segmenter;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -473,9 +473,9 @@ class Translatepress extends Base {
 	 * Closing notes.
 	 */
 	protected function finish() {
-		$this->notes[] = __( 'TranslatePress stores loose sentences, not pages. Those that were not found in the content, for example because a block or shortcode produces them, are marked as missing in each page: review the pages that still have missing sentences.', 'opentranslate' );
+		$this->notes[] = __( 'TranslatePress stores loose sentences, not pages. Those that were not found in the content, for example because a block or shortcode produces them, are marked as missing in each page: review the pages that still have missing sentences.', 'liberonda-translate' );
 		if ( 'yes' === ( self::option( 'trp_settings' )['add-subdirectory-to-default-language'] ?? '' ) ) {
-			$this->note_addresses( __( 'the default language has a prefix too', 'opentranslate' ) );
+			$this->note_addresses( __( 'the default language has a prefix too', 'liberonda-translate' ) );
 		}
 	}
 }

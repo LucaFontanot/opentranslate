@@ -2,10 +2,10 @@
 /**
  * Texts that do not belong to a post or term.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -108,7 +108,7 @@ class Strings {
 	 * @return string
 	 */
 	private function cache_key( $lang ) {
-		return 'strings:' . $lang . ':' . ( ( (array) get_option( 'opentranslate_texts', array() ) )[ $lang ] ?? '' );
+		return 'strings:' . $lang . ':' . ( ( (array) get_option( 'liberonda_translate_texts', array() ) )[ $lang ] ?? '' );
 	}
 
 	/**
@@ -122,8 +122,8 @@ class Strings {
 		if ( is_array( $map ) ) {
 			return $map;
 		}
-		$mark = ( (array) get_option( 'opentranslate_texts', array() ) )[ $lang ] ?? '';
-		$list = '' === $mark ? null : get_option( 'opentranslate_texts_' . $lang );
+		$mark = ( (array) get_option( 'liberonda_translate_texts', array() ) )[ $lang ] ?? '';
+		$list = '' === $mark ? null : get_option( 'liberonda_translate_texts_' . $lang );
 		return isset( $list['mark'], $list['map'] ) && $list['mark'] === $mark && is_array( $list['map'] ) ? $list['map'] : null;
 	}
 
@@ -140,7 +140,7 @@ class Strings {
 		$this->map = null;
 		$site      = get_current_blog_id();
 		// Every time, because another request may have written it since the last text.
-		delete_option( 'opentranslate_texts_' . $lang );
+		delete_option( 'liberonda_translate_texts_' . $lang );
 		if ( isset( $this->changed[ $site ][ $lang ] ) ) {
 			wp_cache_delete( $this->cache_key( $lang ), Versions::GROUP );
 			return;
@@ -155,9 +155,9 @@ class Strings {
 	 * @param string $lang Language code.
 	 */
 	private function mark( $lang ) {
-		$marks          = (array) get_option( 'opentranslate_texts', array() );
+		$marks          = (array) get_option( 'liberonda_translate_texts', array() );
 		$marks[ $lang ] = wp_generate_password( 12, false );
-		update_option( 'opentranslate_texts', $marks, true );
+		update_option( 'liberonda_translate_texts', $marks, true );
 	}
 
 	/**
@@ -168,12 +168,12 @@ class Strings {
 		foreach ( array_keys( $this->changed[ get_current_blog_id() ] ?? array() ) as $lang ) {
 			$this->mark( $lang );
 			$list = array(
-				'mark' => get_option( 'opentranslate_texts' )[ $lang ],
+				'mark' => get_option( 'liberonda_translate_texts' )[ $lang ],
 				'map'  => $this->read( $lang ),
 			);
 			// Larger ones may not fit in a query. They are read from the tables.
 			if ( strlen( maybe_serialize( $list ) ) < 4 * MB_IN_BYTES ) {
-				update_option( 'opentranslate_texts_' . $lang, $list, false );
+				update_option( 'liberonda_translate_texts_' . $lang, $list, false );
 			}
 		}
 		unset( $this->changed[ get_current_blog_id() ] );
@@ -555,7 +555,7 @@ class Strings {
 	 * @return string[] Labels by key.
 	 */
 	public function sources() {
-		$list = array( 'site' => __( 'Site title, menus, widgets and block templates', 'opentranslate' ) );
+		$list = array( 'site' => __( 'Site title, menus, widgets and block templates', 'liberonda-translate' ) );
 		foreach ( array_unique( array( get_stylesheet(), get_template() ) ) as $slug ) {
 			$list[ 'theme:' . $slug ] = wp_get_theme( $slug )->get( 'Name' );
 		}
@@ -563,7 +563,7 @@ class Strings {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 		foreach ( get_plugins() as $file => $plugin ) {
-			if ( is_plugin_active( $file ) && plugin_basename( OPENTRANSLATE_FILE ) !== $file ) {
+			if ( is_plugin_active( $file ) && plugin_basename( LIBERONDA_TRANSLATE_FILE ) !== $file ) {
 				$list[ 'plugin:' . $file ] = $plugin['Name'];
 			}
 		}
@@ -572,7 +572,7 @@ class Strings {
 		 *
 		 * @param string[] $list Labels by key.
 		 */
-		return (array) apply_filters( 'opentranslate_string_sources', $list );
+		return (array) apply_filters( 'liberonda_translate_string_sources', $list );
 	}
 
 	/**
@@ -583,7 +583,7 @@ class Strings {
 	 */
 	public function scan( $source ) {
 		if ( ! array_key_exists( $source, $this->sources() ) ) {
-			return new \WP_Error( 'opentranslate_source', __( 'Unknown source.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_source', __( 'Unknown source.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		wp_raise_memory_limit( 'admin' );
 		list( $kind, $name ) = array_pad( explode( ':', $source, 2 ), 2, '' );
@@ -603,7 +603,7 @@ class Strings {
 		 * @param array[] $rows   Lists of original, domain, context.
 		 * @param string  $source Source key.
 		 */
-		return $this->add( (array) apply_filters( 'opentranslate_scan', $rows, $source ) );
+		return $this->add( (array) apply_filters( 'liberonda_translate_scan', $rows, $source ) );
 	}
 
 	/**
@@ -618,7 +618,7 @@ class Strings {
 		);
 		foreach ( wp_get_nav_menus() as $menu ) {
 			foreach ( (array) wp_get_nav_menu_items( $menu ) as $item ) {
-				if ( in_array( 'opentranslate-item', (array) $item->classes, true ) ) {
+				if ( in_array( 'lbt-item', (array) $item->classes, true ) ) {
 					continue;
 				}
 				// Items without their own label follow the title of the page they link to.

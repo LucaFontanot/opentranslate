@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 tag=${1:?Usage: bin/check-release.sh v1.2.3}
-version=$(sed -n 's/^ \* Version:[[:space:]]*//p' opentranslate.php)
+version=$(sed -n 's/^ \* Version:[[:space:]]*//p' liberonda-translate.php)
 if [ "$tag" != "v$version" ]; then
 	echo "The tag is '$tag', but the plugin has version '$version'." >&2
 	exit 1

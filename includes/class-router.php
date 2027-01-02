@@ -2,10 +2,10 @@
 /**
  * Maps translated slugs to the original ones while WordPress parses a request.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -147,7 +147,7 @@ class Router {
 		$home = wp_parse_url( home_url() );
 		// Browsers must not remember it: the setting can be changed back.
 		nocache_headers();
-		wp_safe_redirect( $home['scheme'] . '://' . $home['host'] . ( isset( $home['port'] ) ? ':' . $home['port'] : '' ) . $this->moved, 301, 'OpenTranslate' );
+		wp_safe_redirect( $home['scheme'] . '://' . $home['host'] . ( isset( $home['port'] ) ? ':' . $home['port'] : '' ) . $this->moved, 301, 'Liberonda Translate' );
 		exit;
 	}
 
@@ -182,7 +182,7 @@ class Router {
 					$slug,
 					Install::table( 'versions' ),
 					Plugin::languages()->current(),
-					! empty( $_GET['preview'] ) && ( current_user_can( 'opentranslate_translate' ) || current_user_can( 'edit_posts' ) ) ? 1 : 0, // phpcs:ignore WordPress.Security.NonceVerification -- Only finds the post; access is checked later.
+					! empty( $_GET['preview'] ) && ( current_user_can( 'liberonda_translate_translate' ) || current_user_can( 'edit_posts' ) ) ? 1 : 0, // phpcs:ignore WordPress.Security.NonceVerification -- Only finds the post; access is checked later.
 					$post_type,
 					$parent,
 					$slug,
@@ -313,7 +313,7 @@ class Router {
 		$query   = (string) substr( $uri, strlen( $path ) );
 		$default = Plugin::languages()->default_code();
 		if ( 'post' === $type && 'default' === Plugin::setting( 'untranslated' ) && in_array( $object->post_type, Plugin::post_types(), true ) && ! Plugin::versions()->published( 'post', $object->ID, Plugin::languages()->current() ) ) {
-			wp_safe_redirect( strtok( Plugin::get( 'links' )->current_in( $default ), '?' ) . $query, 302, 'OpenTranslate' );
+			wp_safe_redirect( strtok( Plugin::get( 'links' )->current_in( $default ), '?' ) . $query, 302, 'Liberonda Translate' );
 			exit;
 		}
 		if ( ! is_string( $to ) ) {
@@ -339,7 +339,7 @@ class Router {
 			if ( $old !== $part && isset( $map[ $old ] ) && $map[ $old ] === $part ) {
 				$tail = array_slice( $here, count( $there ) );
 				$to   = $tail ? trailingslashit( $to ) . user_trailingslashit( implode( '/', $tail ) ) : $to;
-				wp_safe_redirect( $to . $query, 301, 'OpenTranslate' );
+				wp_safe_redirect( $to . $query, 301, 'Liberonda Translate' );
 				exit;
 			}
 		}

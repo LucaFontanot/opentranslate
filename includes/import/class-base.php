@@ -2,14 +2,14 @@
 /**
  * Shared code for importers.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate\Import;
+namespace Liberonda\Translate\Import;
 
-use OpenTranslate\Install;
-use OpenTranslate\Languages;
-use OpenTranslate\Plugin;
+use Liberonda\Translate\Install;
+use Liberonda\Translate\Languages;
+use Liberonda\Translate\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -288,8 +288,8 @@ abstract class Base {
 			++$added;
 		}
 		if ( (string) key( $list ) !== ( $this->codes[ $this->source_default ] ?? null ) ) {
-			/* translators: 1: other plugin, 2: its default language, 3: default language in OpenTranslate. */
-			$this->notes[] = sprintf( __( 'Nothing was imported: the default language of %1$s is "%2$s", but in OpenTranslate it is "%3$s". Make them the same and try again.', 'opentranslate' ), $this->label(), $rows[ $this->source_default ]['code'], key( $list ) );
+			/* translators: 1: other plugin, 2: its default language, 3: default language in Liberonda Translate. */
+			$this->notes[] = sprintf( __( 'Nothing was imported: the default language of %1$s is "%2$s", but in Liberonda Translate it is "%3$s". Make them the same and try again.', 'liberonda-translate' ), $this->label(), $rows[ $this->source_default ]['code'], key( $list ) );
 			$this->count( 'errors' );
 			return false;
 		}
@@ -298,7 +298,7 @@ abstract class Base {
 			if ( ! $dry_run ) {
 				$languages->save( array_values( $list ) );
 			}
-			$this->notes[] = __( 'Languages added by the import are hidden from visitors until you show them in the language settings.', 'opentranslate' );
+			$this->notes[] = __( 'Languages added by the import are hidden from visitors until you show them in the language settings.', 'liberonda-translate' );
 		}
 		return true;
 	}
@@ -507,11 +507,11 @@ abstract class Base {
 		$list = '#' . implode( ', #', $ids );
 		if ( 'post' === $type ) {
 			/* translators: %s: list of IDs. */
-			$this->notes[] = sprintf( __( 'Not imported, because they have no version in the default language: posts %s. They remain as normal posts. To keep one as a translation, write its original first and add the translation there.', 'opentranslate' ), $list );
+			$this->notes[] = sprintf( __( 'Not imported, because they have no version in the default language: posts %s. They remain as normal posts. To keep one as a translation, write its original first and add the translation there.', 'liberonda-translate' ), $list );
 			return;
 		}
 		/* translators: %s: list of IDs. */
-		$this->notes[] = sprintf( __( 'Not imported, because they have no version in the default language: categories, tags or other terms %s.', 'opentranslate' ), $list );
+		$this->notes[] = sprintf( __( 'Not imported, because they have no version in the default language: categories, tags or other terms %s.', 'liberonda-translate' ), $list );
 	}
 
 	/**
@@ -522,7 +522,7 @@ abstract class Base {
 	protected function note_old_posts( $total ) {
 		if ( $total > 0 ) {
 			/* translators: 1: number of posts, 2: other plugin. */
-			$this->notes[] = sprintf( __( '%1$d separate posts made by %2$s for the other languages still exist. The import never deletes them, but visitors would now find them twice: in lists, and at an address without the language. Check the imported pages, then make a backup. To remove the old posts, turn OpenTranslate off and %2$s on for a moment, filter each list by language, move the imported posts to the trash, and switch back. Do the same with categories and tags. Keep the posts listed as not imported, and all media files. Do not leave both plugins on: visitors would get redirect errors.', 'opentranslate' ), $total, $this->label() );
+			$this->notes[] = sprintf( __( '%1$d separate posts made by %2$s for the other languages still exist. The import never deletes them, but visitors would now find them twice: in lists, and at an address without the language. Check the imported pages, then make a backup. To remove the old posts, turn Liberonda Translate off and %2$s on for a moment, filter each list by language, move the imported posts to the trash, and switch back. Do the same with categories and tags. Keep the posts listed as not imported, and all media files. Do not leave both plugins on: visitors would get redirect errors.', 'liberonda-translate' ), $total, $this->label() );
 		}
 	}
 
@@ -533,7 +533,7 @@ abstract class Base {
 	 */
 	protected function note_addresses( $form ) {
 		/* translators: 1: other plugin, 2: form of the addresses. */
-		$this->notes[] = sprintf( __( 'Addresses will change unless you choose the same form in the settings. In %1$s: %2$s.', 'opentranslate' ), $this->label(), $form );
+		$this->notes[] = sprintf( __( 'Addresses will change unless you choose the same form in the settings. In %1$s: %2$s.', 'liberonda-translate' ), $this->label(), $form );
 	}
 
 	/**
@@ -744,7 +744,7 @@ abstract class Base {
 		if ( $total > 0 ) {
 			$this->count( 'strings_unplaced', $total );
 			/* translators: %d: number of strings. */
-			$this->notes[] = sprintf( __( 'Translated strings not imported, because it is not known which theme or plugin prints them: %d. Scan your theme and plugins in Translations > Site texts and translate them there.', 'opentranslate' ), $total );
+			$this->notes[] = sprintf( __( 'Translated strings not imported, because it is not known which theme or plugin prints them: %d. Scan your theme and plugins in Translations > Site texts and translate them there.', 'liberonda-translate' ), $total );
 		}
 	}
 }

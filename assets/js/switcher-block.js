@@ -9,7 +9,7 @@
 	const { __ } = wp.i18n;
 	const Preview = wp.serverSideRender.ServerSideRender || wp.serverSideRender;
 
-	wp.blocks.registerBlockType( 'opentranslate/switcher', {
+	wp.blocks.registerBlockType( 'liberonda-translate/switcher', {
 		edit( { attributes, setAttributes } ) {
 			return h(
 				Fragment,
@@ -19,33 +19,33 @@
 					null,
 					h(
 						PanelBody,
-						{ title: __( 'Appearance', 'opentranslate' ) },
+						{ title: __( 'Appearance', 'liberonda-translate' ) },
 						h( SelectControl, {
 							__nextHasNoMarginBottom: true,
 							__next40pxDefaultSize: true,
-							label: __( 'Layout', 'opentranslate' ),
+							label: __( 'Layout', 'liberonda-translate' ),
 							value: attributes.style_type,
 							options: [
-								{ value: 'list', label: __( 'List', 'opentranslate' ) },
-								{ value: 'dropdown', label: __( 'Dropdown', 'opentranslate' ) },
+								{ value: 'list', label: __( 'List', 'liberonda-translate' ) },
+								{ value: 'dropdown', label: __( 'Dropdown', 'liberonda-translate' ) },
 							],
 							onChange: ( value ) => setAttributes( { style_type: value } ),
 						} ),
 						h( SelectControl, {
 							__nextHasNoMarginBottom: true,
 							__next40pxDefaultSize: true,
-							label: __( 'Names', 'opentranslate' ),
+							label: __( 'Names', 'liberonda-translate' ),
 							value: attributes.names,
 							options: [
-								{ value: 'full', label: __( 'Full name', 'opentranslate' ) },
-								{ value: 'code', label: __( 'Code', 'opentranslate' ) },
-								{ value: 'none', label: __( 'Flag only', 'opentranslate' ) },
+								{ value: 'full', label: __( 'Full name', 'liberonda-translate' ) },
+								{ value: 'code', label: __( 'Code', 'liberonda-translate' ) },
+								{ value: 'none', label: __( 'Flag only', 'liberonda-translate' ) },
 							],
 							onChange: ( value ) => setAttributes( { names: value, flags: value === 'none' ? true : attributes.flags } ),
 						} ),
 						h( ToggleControl, {
 							__nextHasNoMarginBottom: true,
-							label: __( 'Show flags', 'opentranslate' ),
+							label: __( 'Show flags', 'liberonda-translate' ),
 							checked: attributes.flags,
 							onChange: ( value ) => setAttributes( { flags: value } ),
 						} )
@@ -55,10 +55,10 @@
 					'div',
 					useBlockProps(),
 					h( Disabled, null, h( Preview, {
-						block: 'opentranslate/switcher',
+						block: 'liberonda-translate/switcher',
 						attributes,
 						skipBlockSupportAttributes: true,
-						EmptyResponsePlaceholder: () => h( 'p', null, __( 'Add a second language to show the switcher.', 'opentranslate' ) ),
+						EmptyResponsePlaceholder: () => h( 'p', null, __( 'Add a second language to show the switcher.', 'liberonda-translate' ) ),
 					} ) )
 				)
 			);

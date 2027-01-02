@@ -6,7 +6,7 @@
 	// Clicking or moving the keyboard focus elsewhere closes it.
 	[ 'click', 'focusin' ].forEach( function ( type ) {
 		document.addEventListener( type, function ( event ) {
-			document.querySelectorAll( '.opentranslate-switcher[open]' ).forEach( function ( menu ) {
+			document.querySelectorAll( '.lbt-switcher[open]' ).forEach( function ( menu ) {
 				if ( ! menu.contains( event.target ) ) {
 					menu.open = false;
 				}
@@ -16,7 +16,7 @@
 	// A menu near the edge of the screen opens towards the inside.
 	document.addEventListener( 'toggle', function ( event ) {
 		const menu = event.target;
-		if ( ! menu.matches || ! menu.matches( '.opentranslate-switcher' ) ) {
+		if ( ! menu.matches || ! menu.matches( '.lbt-switcher' ) ) {
 			return;
 		}
 		menu.classList.remove( 'is-end' );
@@ -26,18 +26,18 @@
 		}
 	}, true );
 	document.addEventListener( 'keydown', function ( event ) {
-		const menu = event.key === 'Escape' && document.querySelector( '.opentranslate-switcher[open]' );
+		const menu = event.key === 'Escape' && document.querySelector( '.lbt-switcher[open]' );
 		if ( menu ) {
 			menu.open = false;
 			menu.querySelector( 'summary' ).focus();
 		}
 	} );
 
-	const box = document.querySelector( '.opentranslate-suggestion' );
+	const box = document.querySelector( '.lbt-suggestion' );
 	if ( ! box ) {
 		return;
 	}
-	const key = 'opentranslate-suggestion';
+	const key = 'liberonda_translate_suggestion';
 	try {
 		if ( window.localStorage.getItem( key ) ) {
 			return;

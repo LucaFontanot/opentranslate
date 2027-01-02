@@ -2,17 +2,17 @@
 /**
  * Public API for other plugins and themes.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * API. The only class other code should use: its methods keep working between versions.
  *
- * Available from the action "opentranslate_loaded". $type is "post", for every post type, "term",
+ * Available from the action "liberonda_translate_loaded". $type is "post", for every post type, "term",
  * for every taxonomy, or the key of a source: content of another plugin, see register_source().
  * The original is the post or term itself, in the default language: change it with the functions
  * of WordPress. Texts are given and returned without slashes.
@@ -128,7 +128,7 @@ final class API {
 
 	/**
 	 * Makes objects of another plugin translatable, in the overview and sentence by sentence. Call it
-	 * in the action "opentranslate_register_sources". The texts stay with that plugin: it is asked for
+	 * in the action "liberonda_translate_register_sources". The texts stay with that plugin: it is asked for
 	 * them, and is given the translations. IDs are integers above 0, languages are codes of the site.
 	 *
 	 * @param string $key  1 to 20 characters among a-z, 0-9, _ and -. Not "post", "term", or the name of
@@ -171,7 +171,7 @@ final class API {
 	 * Translates any texts with the memory first, then with the service chosen in the settings.
 	 * The result is not stored anywhere but in the memory, as not reviewed by a person.
 	 *
-	 * The current user must have the capability "opentranslate_translate", because a service can cost
+	 * The current user must have the capability "liberonda_translate_translate", because a service can cost
 	 * money. The result can hold markup when a text does: filter it like any text that people write.
 	 *
 	 * @param string   $lang  Language code to translate into. It can be the default language.
@@ -184,7 +184,7 @@ final class API {
 		if ( $error ) {
 			return $error;
 		}
-		if ( ! self::is_system() && ! current_user_can( 'opentranslate_translate' ) ) {
+		if ( ! self::is_system() && ! current_user_can( 'liberonda_translate_translate' ) ) {
 			return self::cannot_spend();
 		}
 		return Plugin::get( 'machine' )->translate( $lang, self::only_texts( $texts ), (string) $from, true );
@@ -219,7 +219,7 @@ final class API {
 
 	/**
 	 * Teaches the memory. What a person wrote also fills the same sentence on pages, so the current
-	 * user must have the capability "opentranslate_translate", and markup is filtered.
+	 * user must have the capability "liberonda_translate_translate", and markup is filtered.
 	 *
 	 * @param string  $lang    Language code of the translations.
 	 * @param array[] $pairs   List of source and target.
@@ -228,7 +228,7 @@ final class API {
 	 * @return bool False if nothing was stored.
 	 */
 	public static function remember( $lang, array $pairs, $from = '', $machine = false ) {
-		if ( self::check_pair( $lang, $from ) || ( ! self::is_system() && ! current_user_can( 'opentranslate_translate' ) ) ) {
+		if ( self::check_pair( $lang, $from ) || ( ! self::is_system() && ! current_user_can( 'liberonda_translate_translate' ) ) ) {
 			return false;
 		}
 		$list = array();
@@ -525,10 +525,10 @@ final class API {
 			return $error;
 		}
 		if ( ! self::is_native( $type ) ) {
-			return new \WP_Error( 'opentranslate_unsupported', __( 'This content belongs to another plugin. Delete its translation there, or save its sentences as empty texts.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_unsupported', __( 'This content belongs to another plugin. Delete its translation there, or save its sentences as empty texts.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		if ( ! Plugin::versions()->get( $type, (int) $id, $lang ) ) {
-			return new \WP_Error( 'opentranslate_missing', __( 'There is no translation in this language.', 'opentranslate' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'liberonda_translate_missing', __( 'There is no translation in this language.', 'liberonda-translate' ), array( 'status' => 404 ) );
 		}
 		Plugin::versions()->delete( $type, (int) $id, $lang );
 		return true;
@@ -547,7 +547,7 @@ final class API {
 		if ( $error ) {
 			return $error;
 		}
-		if ( ! self::is_system() && ! current_user_can( 'opentranslate_translate' ) ) {
+		if ( ! self::is_system() && ! current_user_can( 'liberonda_translate_translate' ) ) {
 			return self::cannot_spend();
 		}
 		$done = Plugin::get( 'rest' )->machine_object( $type, (int) $id, $lang, true );
@@ -681,13 +681,13 @@ final class API {
 		$unknown = array_diff( array_keys( $fields ), array( 'sentences', 'machine', 'source_hash' ) );
 		if ( $unknown ) {
 			/* translators: %s: names of fields. */
-			return self::invalid( sprintf( __( 'This content is translated sentence by sentence, without: %s', 'opentranslate' ), implode( ', ', $unknown ) ) );
+			return self::invalid( sprintf( __( 'This content is translated sentence by sentence, without: %s', 'liberonda-translate' ), implode( ', ', $unknown ) ) );
 		}
 		$hash = $fields['source_hash'] ?? '';
 		$rows = $fields['sentences'] ?? null;
 		foreach ( is_array( $rows ) && $rows && is_string( $hash ) ? $rows : array( null ) as $row ) {
 			if ( ! self::is_sentence( $row ) || ( '' === $hash && '' === ( $row['source'] ?? '' ) ) ) {
-				return self::invalid( __( 'Each sentence needs a target, and its source or the source_hash of the original.', 'opentranslate' ) );
+				return self::invalid( __( 'Each sentence needs a target, and its source or the source_hash of the original.', 'liberonda-translate' ) );
 			}
 		}
 		$sources = Plugin::get( 'sources' );
@@ -714,8 +714,8 @@ final class API {
 				$reasons[] = "$path: $reason";
 			}
 			return new \WP_Error(
-				'opentranslate_refused',
-				__( 'Nothing was saved.', 'opentranslate' ) . ' ' . implode( ' ', $reasons ),
+				'liberonda_translate_refused',
+				__( 'Nothing was saved.', 'liberonda-translate' ) . ' ' . implode( ' ', $reasons ),
 				array(
 					'status' => 400,
 					'paths'  => $view['refused'],
@@ -772,7 +772,7 @@ final class API {
 	 * @return \WP_Error
 	 */
 	private static function cannot_spend() {
-		return new \WP_Error( 'opentranslate_forbidden', __( 'You are not allowed to use automatic translation.', 'opentranslate' ), array( 'status' => 403 ) );
+		return new \WP_Error( 'liberonda_translate_forbidden', __( 'You are not allowed to use automatic translation.', 'liberonda-translate' ), array( 'status' => 403 ) );
 	}
 
 	/**
@@ -781,7 +781,7 @@ final class API {
 	 * @return \WP_Error
 	 */
 	private static function missing() {
-		return new \WP_Error( 'opentranslate_missing', __( 'The original could not be found.', 'opentranslate' ), array( 'status' => 404 ) );
+		return new \WP_Error( 'liberonda_translate_missing', __( 'The original could not be found.', 'liberonda-translate' ), array( 'status' => 404 ) );
 	}
 
 	/**
@@ -790,7 +790,7 @@ final class API {
 	 * @return \WP_Error
 	 */
 	private static function conflict() {
-		return new \WP_Error( 'opentranslate_conflict', __( 'The original has changed since it was read. Read it again. Nothing was saved.', 'opentranslate' ), array( 'status' => 409 ) );
+		return new \WP_Error( 'liberonda_translate_conflict', __( 'The original has changed since it was read. Read it again. Nothing was saved.', 'liberonda-translate' ), array( 'status' => 409 ) );
 	}
 
 	/**
@@ -800,7 +800,7 @@ final class API {
 	 * @return \WP_Error
 	 */
 	private static function invalid( $message ) {
-		return new \WP_Error( 'opentranslate_invalid', $message, array( 'status' => 400 ) );
+		return new \WP_Error( 'liberonda_translate_invalid', $message, array( 'status' => 400 ) );
 	}
 
 	/**
@@ -809,7 +809,7 @@ final class API {
 	 * @return \WP_Error
 	 */
 	private static function unknown_language() {
-		return new \WP_Error( 'opentranslate_language', __( 'This is not one of the languages to translate into.', 'opentranslate' ), array( 'status' => 400 ) );
+		return new \WP_Error( 'liberonda_translate_language', __( 'This is not one of the languages to translate into.', 'liberonda-translate' ), array( 'status' => 400 ) );
 	}
 
 	/**
@@ -850,7 +850,7 @@ final class API {
 			return self::missing();
 		}
 		if ( ! self::can_translate( $id, $type ) ) {
-			return new \WP_Error( 'opentranslate_forbidden', __( 'You are not allowed to translate this content into this language.', 'opentranslate' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'liberonda_translate_forbidden', __( 'You are not allowed to translate this content into this language.', 'liberonda-translate' ), array( 'status' => 403 ) );
 		}
 		return null;
 	}
@@ -869,35 +869,35 @@ final class API {
 		$unknown = array_diff( array_keys( $fields ), $texts, array( 'meta', 'sentences', 'machine' ) );
 		if ( $unknown ) {
 			/* translators: %s: names of fields. */
-			return self::invalid( sprintf( __( 'Unknown field: %s', 'opentranslate' ), implode( ', ', $unknown ) ) );
+			return self::invalid( sprintf( __( 'Unknown field: %s', 'liberonda-translate' ), implode( ', ', $unknown ) ) );
 		}
 		foreach ( array_intersect_key( $fields, array_flip( $texts ) ) as $key => $value ) {
 			if ( ! is_string( $value ) ) {
 				/* translators: %s: name of a field. */
-				return self::invalid( sprintf( __( 'This field must be a text: %s', 'opentranslate' ), $key ) );
+				return self::invalid( sprintf( __( 'This field must be a text: %s', 'liberonda-translate' ), $key ) );
 			}
 		}
 		if ( isset( $fields['status'] ) && ! in_array( $fields['status'], array( 'publish', 'draft' ), true ) ) {
-			return self::invalid( __( 'The status must be "publish" or "draft".', 'opentranslate' ) );
+			return self::invalid( __( 'The status must be "publish" or "draft".', 'liberonda-translate' ) );
 		}
 		$source = Linked::source( $type, $id );
 		if ( ! empty( $fields['source_hash'] ) && Linked::hash( $source ) !== $fields['source_hash'] ) {
 			return self::conflict();
 		}
 		if ( isset( $fields['content'] ) && isset( $fields['sentences'] ) ) {
-			return self::invalid( __( 'Send the content or the sentences, not both.', 'opentranslate' ) );
+			return self::invalid( __( 'Send the content or the sentences, not both.', 'liberonda-translate' ) );
 		}
 		if ( isset( $fields['content'] ) && Linked::has_builder( $type, $id ) ) {
-			return self::invalid( __( 'This page is made with a page builder. Translate it sentence by sentence.', 'opentranslate' ) );
+			return self::invalid( __( 'This page is made with a page builder. Translate it sentence by sentence.', 'liberonda-translate' ) );
 		}
 		if ( isset( $fields['sentences'] ) ) {
 			$version = Plugin::versions()->get( $type, $id, $lang );
 			if ( $version && 'free' === $version->mode ) {
-				return self::invalid( __( 'This translation has a content of its own and no longer follows the original. Send its content.', 'opentranslate' ) );
+				return self::invalid( __( 'This translation has a content of its own and no longer follows the original. Send its content.', 'liberonda-translate' ) );
 			}
 			foreach ( is_array( $fields['sentences'] ) ? $fields['sentences'] : array( null ) as $row ) {
 				if ( ! self::is_sentence( $row ) ) {
-					return self::invalid( __( 'Each sentence needs a target, and a key or a source.', 'opentranslate' ) );
+					return self::invalid( __( 'Each sentence needs a target, and a key or a source.', 'liberonda-translate' ) );
 				}
 			}
 		}
@@ -905,11 +905,11 @@ final class API {
 		foreach ( is_array( $meta ) ? $meta : array( '' => null ) as $key => $value ) {
 			if ( ! is_string( $value ) || ! Plugin::versions()->is_translatable_meta( $key ) ) {
 				/* translators: %s: name of a custom field. */
-				return self::invalid( sprintf( __( 'This custom field cannot be translated: %s', 'opentranslate' ), $key ) );
+				return self::invalid( sprintf( __( 'This custom field cannot be translated: %s', 'liberonda-translate' ), $key ) );
 			}
 			if ( in_array( $key, array( '_elementor_data', 'footnotes' ), true ) || Linked::is_json( $key, $value ) || Linked::is_json( $key, $source['meta'][ $key ] ?? '' ) ) {
 				/* translators: %s: name of a custom field. */
-				return self::invalid( sprintf( __( 'This custom field is translated sentence by sentence: %s', 'opentranslate' ), $key ) );
+				return self::invalid( sprintf( __( 'This custom field is translated sentence by sentence: %s', 'liberonda-translate' ), $key ) );
 			}
 		}
 		return null;

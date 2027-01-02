@@ -2,12 +2,12 @@
 /**
  * Yoast SEO, Rank Math and SEOPress.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate\Compat;
+namespace Liberonda\Translate\Compat;
 
-use OpenTranslate\Plugin;
+use Liberonda\Translate\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -175,7 +175,7 @@ class Seo_Plugins {
 			return $url;
 		}
 		$here     = untrailingslashit( get_permalink( $post ) );
-		$original = untrailingslashit( opentranslate_get_permalink( $post, Plugin::languages()->default_code() ) );
+		$original = untrailingslashit( liberonda_translate_get_permalink( $post, Plugin::languages()->default_code() ) );
 		return str_replace( array( $here, urldecode( $here ) ), $original, $url );
 	}
 

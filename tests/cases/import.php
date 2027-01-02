@@ -1,11 +1,11 @@
 <?php
 // phpcs:ignoreFile -- Test code.
 // Fixtures copy what each plugin stores: Polylang 3.9.3 and TranslatePress 3.4.5 as observed in a
-// real installation, the earlier plugin from its own schema, WPML from its public documentation.
-use OpenTranslate\Importer;
-use OpenTranslate\Install;
-use OpenTranslate\Languages;
-use OpenTranslate\Plugin;
+// real installation, WPML from its public documentation.
+use Liberonda\Translate\Importer;
+use Liberonda\Translate\Install;
+use Liberonda\Translate\Languages;
+use Liberonda\Translate\Plugin;
 ( static function () { // Keeps the variables of the runner safe.
 global $wpdb;
 $x     = $wpdb->prefix;
@@ -13,7 +13,7 @@ $v     = Plugin::versions();
 $l     = Plugin::languages();
 $saved = get_option( Languages::OPTION );
 $drop  = static function () use ( $wpdb, $x ) {
-	foreach ( $wpdb->get_col( "SHOW TABLES WHERE Tables_in_{$wpdb->dbname} REGEXP '^{$x}(wpot|icl|trp)_'" ) as $t ) { $wpdb->query( "DROP TABLE `$t`" ); }
+	foreach ( $wpdb->get_col( "SHOW TABLES WHERE Tables_in_{$wpdb->dbname} REGEXP '^{$x}(icl|trp)_'" ) as $t ) { $wpdb->query( "DROP TABLE `$t`" ); }
 	foreach ( array( 'polylang', 'icl_sitepress_settings', 'trp_settings' ) as $o ) { delete_option( $o ); }
 	$wpdb->query( "DELETE t, tt FROM {$x}terms t JOIN {$x}term_taxonomy tt ON tt.term_id=t.term_id WHERE tt.taxonomy IN ('language','term_language','post_translations','term_translations')" );
 	$wpdb->query( "DELETE r FROM {$x}term_relationships r LEFT JOIN {$x}term_taxonomy tt ON tt.term_taxonomy_id=r.term_taxonomy_id WHERE tt.term_id IS NULL" );
@@ -46,7 +46,7 @@ $live  = static function () use ( $l ) { $l->save( array_map( static function ( 
 $state = static function () use ( $wpdb, $x ) {
 	$sum = array();
 	foreach ( $wpdb->get_col( 'SHOW TABLES' ) as $t ) {
-		if ( false === strpos( $t, 'opentranslate_' ) && "{$x}options" !== $t ) { $sum[ $t ] = $wpdb->get_row( "CHECKSUM TABLE `$t`", ARRAY_N )[1]; }
+		if ( false === strpos( $t, 'liberonda_translate_' ) && "{$x}options" !== $t ) { $sum[ $t ] = $wpdb->get_row( "CHECKSUM TABLE `$t`", ARRAY_N )[1]; }
 	}
 	return $sum + array( 'o' => $wpdb->get_col( "SELECT MD5(option_value) FROM {$x}options WHERE option_name IN ('polylang','icl_sitepress_settings','trp_settings') ORDER BY option_name" ) );
 };
@@ -57,7 +57,7 @@ $tr    = static function ( $lang ) use ( $wpdb ) {
 	return $list;
 };
 $P     = static function ( $s ) { return "<!-- wp:paragraph -->\n<p>$s</p>\n<!-- /wp:paragraph -->"; };
-$mk    = static function ( $type, $title, $slug, $content, $more = array() ) { return OT_Test::post( $more + array( 'post_type' => $type, 'post_title' => $title, 'post_name' => $slug, 'post_content' => $content ) ); };
+$mk    = static function ( $type, $title, $slug, $content, $more = array() ) { return Liberonda_Translate_Test::post( $more + array( 'post_type' => $type, 'post_title' => $title, 'post_name' => $slug, 'post_content' => $content ) ); };
 $cat   = static function ( $name, $slug, $desc = '' ) { return wp_insert_term( $name, 'category', array( 'slug' => $slug, 'description' => $desc ) ); };
 
 /* Polylang. */
@@ -106,52 +106,52 @@ $pll( 'broken', 'broken', 'post_translations', 'a:2:{s:2:"en";i' );
 add_term_meta( $lt['it'][0], '_pll_strings_translations', array( array( get_option( 'blogname' ), 'Sito di prova' ), array( 'Somewhere', 'Da qualche parte' ) ) );
 wp_cache_flush();
 $before = $state();
-OT_Test::ok( isset( Importer::available()['polylang'] ) && ! isset( Importer::available()['wpml'], Importer::available()['translatepress'], Importer::available()['legacy'] ), 'only the plugin with data is offered' );
+Liberonda_Translate_Test::ok( isset( Importer::available()['polylang'] ) && ! isset( Importer::available()['wpml'], Importer::available()['translatepress'], Importer::available()['legacy'] ), 'only the plugin with data is offered' );
 $dry = $run( 'polylang', true );
-OT_Test::same( 0, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Install::table( 'versions' ) ), 'dry run writes no version' );
-OT_Test::same( array( 'en' ), array_keys( $l->all() ), 'dry run adds no language' );
+Liberonda_Translate_Test::same( 0, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Install::table( 'versions' ) ), 'dry run writes no version' );
+Liberonda_Translate_Test::same( array( 'en' ), array_keys( $l->all() ), 'dry run adds no language' );
 $r = $run( 'polylang' );
-OT_Test::same( $dry['counts'], $r['counts'], 'dry run announces what the import does' );
-OT_Test::same( array( 'languages' => 2, 'no_original' => 4, 'posts' => 6, 'strings' => 1, 'strings_unplaced' => 1, 'terms' => 1 ), $r['counts'], 'polylang counts' );
-OT_Test::same( array( 'en', 'it', 'de' ), array_keys( $l->all() ), 'default language first' );
-OT_Test::same( array( 'en' ), array_keys( $l->live() ), 'new languages are hidden' );
-OT_Test::has( "#$o1, #$o2", $r['notes'], 'posts without an original are listed' ); OT_Test::has( "#$o3", $r['notes'], 'also those in no group' ); OT_Test::has( "#{$c_only['term_id']}", $r['notes'], 'and terms' );
-OT_Test::has( '6 separate posts', $r['notes'], 'old posts are announced, without the ones that must be kept' );
+Liberonda_Translate_Test::same( $dry['counts'], $r['counts'], 'dry run announces what the import does' );
+Liberonda_Translate_Test::same( array( 'languages' => 2, 'no_original' => 4, 'posts' => 6, 'strings' => 1, 'strings_unplaced' => 1, 'terms' => 1 ), $r['counts'], 'polylang counts' );
+Liberonda_Translate_Test::same( array( 'en', 'it', 'de' ), array_keys( $l->all() ), 'default language first' );
+Liberonda_Translate_Test::same( array( 'en' ), array_keys( $l->live() ), 'new languages are hidden' );
+Liberonda_Translate_Test::has( "#$o1, #$o2", $r['notes'], 'posts without an original are listed' ); Liberonda_Translate_Test::has( "#$o3", $r['notes'], 'also those in no group' ); Liberonda_Translate_Test::has( "#{$c_only['term_id']}", $r['notes'], 'and terms' );
+Liberonda_Translate_Test::has( '6 separate posts', $r['notes'], 'old posts are announced, without the ones that must be kept' );
 $row = $v->get( 'post', $about, 'it' );
-OT_Test::same( array( 'Chi siamo', 'chi-siamo', 'publish', 'linked', '0', $P( 'Ciao <strong>mondo</strong>' ) . $P( 'Secondo \\ "x"' ) ), array( $row->title, $row->slug, $row->status, $row->mode, (string) $row->pending, $row->content ), 'post becomes a linked version with its exact slug and content' );
-OT_Test::same( array( '_yoast_wpseo_title' => 'SEO chi siamo' ), $v->meta( 'post', $about, 'it' ), 'only translatable meta' );
-$row = $v->get( 'post', $about, 'de' ); OT_Test::same( array( 'draft', 'free' ), array( $row->status, $row->mode ), 'draft with another layout stays a free draft' );
-OT_Test::same( 'draft', $v->get( 'post', $open, 'it' )->status, 'password protected text does not become public' );
-OT_Test::same( 'promo-2', $v->get( 'post', $offer, 'it' )->slug, 'a slug of an unrelated post is not taken' );
-OT_Test::has( '{"ref":' . $pat . '}', $v->get( 'post', $team, 'it' )->content, 'patterns point to the original' );
-OT_Test::same( null, $v->get( 'post', $bin, 'it' ), 'trash is ignored' );
-$row = $v->get( 'term', $c_en['term_id'], 'it' ); OT_Test::same( array( 'Notizie', 'Tutte', 'notizie' ), array( $row->title, $row->content, $row->slug ), 'term' );
-OT_Test::same( array( 'option||' . get_option( 'blogname' ) => 'Sito di prova' ), $tr( 'it' ), 'site title' );
-OT_Test::same( $before, $state(), 'WordPress and Polylang data are untouched' );
+Liberonda_Translate_Test::same( array( 'Chi siamo', 'chi-siamo', 'publish', 'linked', '0', $P( 'Ciao <strong>mondo</strong>' ) . $P( 'Secondo \\ "x"' ) ), array( $row->title, $row->slug, $row->status, $row->mode, (string) $row->pending, $row->content ), 'post becomes a linked version with its exact slug and content' );
+Liberonda_Translate_Test::same( array( '_yoast_wpseo_title' => 'SEO chi siamo' ), $v->meta( 'post', $about, 'it' ), 'only translatable meta' );
+$row = $v->get( 'post', $about, 'de' ); Liberonda_Translate_Test::same( array( 'draft', 'free' ), array( $row->status, $row->mode ), 'draft with another layout stays a free draft' );
+Liberonda_Translate_Test::same( 'draft', $v->get( 'post', $open, 'it' )->status, 'password protected text does not become public' );
+Liberonda_Translate_Test::same( 'promo-2', $v->get( 'post', $offer, 'it' )->slug, 'a slug of an unrelated post is not taken' );
+Liberonda_Translate_Test::has( '{"ref":' . $pat . '}', $v->get( 'post', $team, 'it' )->content, 'patterns point to the original' );
+Liberonda_Translate_Test::same( null, $v->get( 'post', $bin, 'it' ), 'trash is ignored' );
+$row = $v->get( 'term', $c_en['term_id'], 'it' ); Liberonda_Translate_Test::same( array( 'Notizie', 'Tutte', 'notizie' ), array( $row->title, $row->content, $row->slug ), 'term' );
+Liberonda_Translate_Test::same( array( 'option||' . get_option( 'blogname' ) => 'Sito di prova' ), $tr( 'it' ), 'site title' );
+Liberonda_Translate_Test::same( $before, $state(), 'WordPress and Polylang data are untouched' );
 $again = $run( 'polylang' );
-OT_Test::same( array( 'no_original' => 4, 'skipped' => 8, 'strings_unplaced' => 1 ), $again['counts'], 'second run adds nothing' );
+Liberonda_Translate_Test::same( array( 'no_original' => 4, 'skipped' => 8, 'strings_unplaced' => 1 ), $again['counts'], 'second run adds nothing' );
 $v->delete( 'post', $team, 'it' ); $v->save( 'post', $about, 'it', array( 'title' => 'Mio' ) );
-OT_Test::same( 1, $run( 'polylang' )['counts']['posts'] ?? 0, 'an interrupted import resumes' );
-OT_Test::same( 'Mio', $v->get( 'post', $about, 'it' )->title, 'later work is kept' );
+Liberonda_Translate_Test::same( 1, $run( 'polylang' )['counts']['posts'] ?? 0, 'an interrupted import resumes' );
+Liberonda_Translate_Test::same( 'Mio', $v->get( 'post', $about, 'it' )->title, 'later work is kept' );
 $v->save( 'post', $about, 'it', array( 'title' => 'Chi siamo' ) );
-OT_Test::same( 'chi-siamo', $v->get( 'post', $about, 'it' )->slug, 'the slug survives later saves (needs Versions::save() to keep an unchanged slug)' );
+Liberonda_Translate_Test::same( 'chi-siamo', $v->get( 'post', $about, 'it' )->slug, 'the slug survives later saves (needs Versions::save() to keep an unchanged slug)' );
 $live();
-$h = OT_Test::get( '/it/chi-siamo/' ); OT_Test::same( 200, $h->code, 'same address as in Polylang' ); OT_Test::has( 'Ciao', $h->body, 'translated content' ); OT_Test::has( 'hreflang="en" href="' . get_option( 'home' ) . '/about-us/"', $h->body, 'linked to its original' );
-$h = OT_Test::get( '/it/chi-siamo/squadra/' ); OT_Test::has( 'Pattern italiano', $h->body, 'child page and synced pattern' );
-OT_Test::same( 200, OT_Test::get( '/it/category/notizie/' )->code, 'category address' );
-OT_Test::lacks( 'TESTO SEGRETO', OT_Test::get( '/it/open/' )->body, 'protected text is not served' );
+$h = Liberonda_Translate_Test::get( '/it/chi-siamo/' ); Liberonda_Translate_Test::same( 200, $h->code, 'same address as in Polylang' ); Liberonda_Translate_Test::has( 'Ciao', $h->body, 'translated content' ); Liberonda_Translate_Test::has( 'hreflang="en" href="' . get_option( 'home' ) . '/about-us/"', $h->body, 'linked to its original' );
+$h = Liberonda_Translate_Test::get( '/it/chi-siamo/squadra/' ); Liberonda_Translate_Test::has( 'Pattern italiano', $h->body, 'child page and synced pattern' );
+Liberonda_Translate_Test::same( 200, Liberonda_Translate_Test::get( '/it/category/notizie/' )->code, 'category address' );
+Liberonda_Translate_Test::lacks( 'TESTO SEGRETO', Liberonda_Translate_Test::get( '/it/open/' )->body, 'protected text is not served' );
 foreach ( array( $about_it, $team_it ) as $id ) { wp_trash_post( $id ); }
-OT_Test::has( 'Ciao', OT_Test::get( '/it/chi-siamo/' )->body, 'still served after the old posts are in the trash' );
+Liberonda_Translate_Test::has( 'Ciao', Liberonda_Translate_Test::get( '/it/chi-siamo/' )->body, 'still served after the old posts are in the trash' );
 
 // Paging: more groups than one step.
 $many = array();
 for ( $i = 0; $i < 55; $i++ ) { $many[ $i ] = $mk( 'post', "N$i", "n-$i", "Text $i" ); $group( 'post', array( 'en' => $many[ $i ], 'it' => $mk( 'post', "T$i", "t-$i", "Testo $i" ) ) ); }
 wp_cache_flush();
-$r = $run( 'polylang' ); OT_Test::same( 55, $r['counts']['posts'] ?? 0, 'every page of groups is read' ); OT_Test::same( 't-54', $v->get( 'post', $many[54], 'it' )->slug, 'last one' );
+$r = $run( 'polylang' ); Liberonda_Translate_Test::same( 55, $r['counts']['posts'] ?? 0, 'every page of groups is read' ); Liberonda_Translate_Test::same( 't-54', $v->get( 'post', $many[54], 'it' )->slug, 'last one' );
 
 // Different default language.
 $l->save( array( Languages::from_locale( 'it_IT' ), Languages::from_locale( 'en_US' ) ) );
-$r = $run( 'polylang' ); OT_Test::same( array( 'errors' => 1 ), $r['counts'], 'refuses when the default languages differ' ); OT_Test::has( 'default language', $r['notes'], 'and says why' );
+$r = $run( 'polylang' ); Liberonda_Translate_Test::same( array( 'errors' => 1 ), $r['counts'], 'refuses when the default languages differ' ); Liberonda_Translate_Test::has( 'default language', $r['notes'], 'and says why' );
 
 /* WPML, from the documented schema. */
 $reset();
@@ -177,16 +177,16 @@ $str( 'woocommerce', md5( 'Cart' ), 'Cart', 'Carrello' ); $str( 'theme demo', 'd
 $str( 'Widgets', 'widget title - ' . md5( 'Recent' ), 'Recent', 'Recenti' ); $str( 'woocommerce', md5( 'Todo' ), 'Todo', 'Da fare', 0 ); $str( 'admin_texts_x', '[x]label', 'Label', 'Etichetta' ); $str( 'gutenberg-1', 'p1', 'Hello', 'Ciao', 10, '', 5 );
 wp_cache_flush();
 $before = $state(); $dry = $run( 'wpml', true ); $r = $run( 'wpml' );
-OT_Test::same( $dry['counts'], $r['counts'], 'wpml dry run' );
-OT_Test::same( array( 'languages' => 2, 'no_original' => 1, 'posts' => 2, 'strings' => 4, 'strings_unplaced' => 1, 'terms' => 1 ), $r['counts'], 'wpml counts' );
-OT_Test::same( array( 'en', 'it', 'pt-br' ), array_keys( $l->all() ), 'active languages only' ); OT_Test::same( 'Italiano', $l->get( 'it' )['name'], 'native name' );
-$row = $v->get( 'post', $pg, 'it' ); OT_Test::same( array( 'Info', 'info', 'linked' ), array( $row->title, $row->slug, $row->mode ), 'wpml page' ); OT_Test::same( 'sobre', $v->get( 'post', $pg, 'pt-br' )->slug, 'second language' );
-OT_Test::same( 'notizie', $v->get( 'term', $c_en['term_id'], 'it' )->slug ?? '', 'wpml term, by term_taxonomy_id' );
-OT_Test::same( array( 'demo|verb|Read' => 'Leggi', 'option||Just a tagline' => 'Un motto', 'widget||Recent' => 'Recenti', 'woocommerce||Cart' => 'Carrello' ), $tr( 'it' ), 'wpml strings' );
-OT_Test::has( 'my_text', $r['notes'], 'custom fields to add are named' ); OT_Test::lacks( '_sku', $r['notes'], 'copied fields are not' ); OT_Test::has( 'prefix', $r['notes'], 'prefix of the default language is announced' ); OT_Test::has( "#$alone", $r['notes'], 'wpml post without original' );
-OT_Test::same( $before, $state(), 'WPML data are untouched' );
-OT_Test::same( array( 'no_original' => 1, 'skipped' => 7, 'strings_unplaced' => 1 ), $run( 'wpml' )['counts'], 'wpml second run adds nothing' );
-$live(); OT_Test::has( 'Ciao', OT_Test::get( '/it/info/' )->body, 'wpml address' );
+Liberonda_Translate_Test::same( $dry['counts'], $r['counts'], 'wpml dry run' );
+Liberonda_Translate_Test::same( array( 'languages' => 2, 'no_original' => 1, 'posts' => 2, 'strings' => 4, 'strings_unplaced' => 1, 'terms' => 1 ), $r['counts'], 'wpml counts' );
+Liberonda_Translate_Test::same( array( 'en', 'it', 'pt-br' ), array_keys( $l->all() ), 'active languages only' ); Liberonda_Translate_Test::same( 'Italiano', $l->get( 'it' )['name'], 'native name' );
+$row = $v->get( 'post', $pg, 'it' ); Liberonda_Translate_Test::same( array( 'Info', 'info', 'linked' ), array( $row->title, $row->slug, $row->mode ), 'wpml page' ); Liberonda_Translate_Test::same( 'sobre', $v->get( 'post', $pg, 'pt-br' )->slug, 'second language' );
+Liberonda_Translate_Test::same( 'notizie', $v->get( 'term', $c_en['term_id'], 'it' )->slug ?? '', 'wpml term, by term_taxonomy_id' );
+Liberonda_Translate_Test::same( array( 'demo|verb|Read' => 'Leggi', 'option||Just a tagline' => 'Un motto', 'widget||Recent' => 'Recenti', 'woocommerce||Cart' => 'Carrello' ), $tr( 'it' ), 'wpml strings' );
+Liberonda_Translate_Test::has( 'my_text', $r['notes'], 'custom fields to add are named' ); Liberonda_Translate_Test::lacks( '_sku', $r['notes'], 'copied fields are not' ); Liberonda_Translate_Test::has( 'prefix', $r['notes'], 'prefix of the default language is announced' ); Liberonda_Translate_Test::has( "#$alone", $r['notes'], 'wpml post without original' );
+Liberonda_Translate_Test::same( $before, $state(), 'WPML data are untouched' );
+Liberonda_Translate_Test::same( array( 'no_original' => 1, 'skipped' => 7, 'strings_unplaced' => 1 ), $run( 'wpml' )['counts'], 'wpml second run adds nothing' );
+$live(); Liberonda_Translate_Test::has( 'Ciao', Liberonda_Translate_Test::get( '/it/info/' )->body, 'wpml address' );
 
 /* TranslatePress. */
 $reset();
@@ -210,61 +210,27 @@ $wpdb->query( "INSERT INTO {$x}trp_gettext_original_strings (id,original,domain,
 $wpdb->query( "INSERT INTO {$x}trp_gettext_it_it (original,translated,domain,status,original_id,plural_form) VALUES ('Search','Trova','default',2,1,0),('Search','Cerca','default',1,2,0),('%s item','%s pezzo','shopx',2,3,0),('%s item','%s pezzi','shopx',2,3,1),('File','Da file','shopx',4,4,0),('Bad','Male %s','shopx',2,5,0)" );
 wp_cache_flush();
 $before = $state(); $r = $run( 'translatepress', true );
-OT_Test::same( array( 2, 1, 0 ), array( $r['counts']['posts'] ?? 0, $r['counts']['terms'] ?? 0, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Install::table( 'versions' ) ) ), 'translatepress dry run' );
+Liberonda_Translate_Test::same( array( 2, 1, 0 ), array( $r['counts']['posts'] ?? 0, $r['counts']['terms'] ?? 0, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Install::table( 'versions' ) ) ), 'translatepress dry run' );
 $r = $run( 'translatepress' );
-OT_Test::same( array( 2, 1, 4, 1 ), array( $r['counts']['posts'] ?? 0, $r['counts']['terms'] ?? 0, $r['counts']['strings'] ?? 0, $r['counts']['strings_refused'] ?? 0 ), 'translatepress counts' );
+Liberonda_Translate_Test::same( array( 2, 1, 4, 1 ), array( $r['counts']['posts'] ?? 0, $r['counts']['terms'] ?? 0, $r['counts']['strings'] ?? 0, $r['counts']['strings_refused'] ?? 0 ), 'translatepress counts' );
 $row = $v->get( 'post', $shop, 'it' );
-OT_Test::same( array( 'linked', 'publish', 'negozio', '2' ), array( $row->mode, $row->status, $row->slug, (string) $row->pending ), 'linked version, two sentences pending' );
-OT_Test::has( 'Non vendiamo pesce &amp; patatine', $row->content, 'typographic quotes and entities matched' );
-OT_Test::has( 'Leggi <a href="/open/">le nostre <em>belle</em> condizioni</a> ora', $row->content, 'sentence rebuilt around its tags, human translation first, exact case' );
-OT_Test::has( '<p>Testo <strong>unito</strong></p>', $row->content, 'merged block' );
-OT_Test::has( '<p>Half <b>known</b></p>', $row->content, 'no half translated sentence' );
-OT_Test::has( 'Usa i tag &lt;b&gt;', $row->content, 'escaped markup stays escaped' );
-OT_Test::has( 'alt="Un cane &quot;grande&quot;"', $row->content, 'attribute' );
-OT_Test::has( 'Tom &amp; Jerry', $row->title, 'title' );
-$row = $v->get( 'post', $old, 'it' ); OT_Test::same( array( "Prima riga\nSeconda riga", 'classico-uno' ), array( $row->content, $row->slug ), 'classic content by line, slug from meta, manual first' );
-OT_Test::same( null, $v->get( 'post', $none, 'it' ), 'no version when nothing matched' );
-$row = $v->get( 'term', $of['term_id'], 'it' ); OT_Test::same( array( 'Offerte', 'offerte' ), array( $row->title, $row->slug ), 'translatepress term' );
-OT_Test::same( array( 'default|submit button|Search' => 'Cerca', 'default||Search' => 'Trova', 'shopx||%s item' => '%s pezzo', 'shopx||%s items' => '%s pezzi' ), $tr( 'it' ), 'gettext, context and plural' );
-OT_Test::same( $before, $state(), 'TranslatePress data are untouched' );
-$r = $run( 'translatepress' ); OT_Test::same( array( 0, 0, 0, 7 ), array( $r['counts']['posts'] ?? 0, $r['counts']['terms'] ?? 0, $r['counts']['strings'] ?? 0, $r['counts']['skipped'] ), 'translatepress second run adds nothing' );
-$live(); OT_Test::has( 'Non vendiamo', OT_Test::get( '/it/negozio/' )->body, 'translatepress address' );
-
-/* Legacy. */
-$reset();
-$wpdb->query( "CREATE TABLE {$x}wpot_languages (id int unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY, code varchar(10) NOT NULL, locale varchar(15) NOT NULL, name varchar(60) NOT NULL, flag varchar(10) DEFAULT '', is_default tinyint NOT NULL DEFAULT 0, is_rtl tinyint NOT NULL DEFAULT 0, sort_order int NOT NULL DEFAULT 0, status enum('active','draft') NOT NULL DEFAULT 'active')" );
-$wpdb->query( "CREATE TABLE {$x}wpot_content (id bigint unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY, object_id bigint unsigned NOT NULL, language_id int unsigned NOT NULL, title text, content longtext, excerpt text, updated_at datetime, updated_by bigint unsigned)" );
-$wpdb->query( "CREATE TABLE {$x}wpot_slugs (id bigint unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY, object_id bigint unsigned NOT NULL, object_type varchar(20) NOT NULL DEFAULT 'post', language_id int unsigned NOT NULL, translated_slug varchar(200) NOT NULL)" );
-$wpdb->query( "CREATE TABLE {$x}wpot_strings (id bigint unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY, original_hash char(32) NOT NULL, original_text longtext NOT NULL, context varchar(190) DEFAULT '', source_type enum('content','gettext','menu','widget','seo_meta','image_alt','slug','option') NOT NULL DEFAULT 'content', object_id bigint unsigned, domain varchar(60))" );
-$wpdb->query( "CREATE TABLE {$x}wpot_translations (id bigint unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY, string_id bigint unsigned NOT NULL, language_id int unsigned NOT NULL, translated_text longtext, status enum('untranslated','draft','translated') NOT NULL DEFAULT 'untranslated')" );
-$wpdb->query( "INSERT INTO {$x}wpot_languages (id,code,locale,name,is_default,sort_order) VALUES (3,'it','it_IT','Italiano',0,0),(7,'en','en_US','English',1,1)" );
-$a = $mk( 'page', 'About', 'about', $P( 'Hello' ), array( 'post_excerpt' => 'Short' ) ); $b = $mk( 'post', 'Partial', 'partial', $P( 'Body' ) ); $s = $mk( 'post', 'Slug only', 'slug-only', 'Body' );
-$wpdb->insert( "{$x}wpot_content", array( 'object_id' => $a, 'language_id' => 3, 'title' => 'Chi siamo', 'content' => $P( 'Ciao \\ "tu"' ), 'excerpt' => 'Corto' ) );
-$wpdb->insert( "{$x}wpot_content", array( 'object_id' => $b, 'language_id' => 3, 'title' => 'Parziale', 'content' => null, 'excerpt' => null ) );
-$wpdb->insert( "{$x}wpot_content", array( 'object_id' => 999999, 'language_id' => 3, 'title' => 'Orfano', 'content' => 'x' ) );
-$t = $cat( 'News', 'news', 'All' );
-$wpdb->query( "INSERT INTO {$x}wpot_slugs (object_id,object_type,language_id,translated_slug) VALUES ($a,'page',3,'chi-siamo'),($s,'post',3,'solo-slug'),({$t['term_id']},'term',3,'notizie')" );
-$str = static function ( $type, $context, $text, $it, $object = null, $domain = null, $status = 'translated' ) use ( $wpdb, $x ) {
-	$wpdb->insert( "{$x}wpot_strings", array( 'original_hash' => md5( $text . $context ), 'original_text' => $text, 'context' => $context, 'source_type' => $type, 'object_id' => $object, 'domain' => $domain ) );
-	$wpdb->insert( "{$x}wpot_translations", array( 'string_id' => $wpdb->insert_id, 'language_id' => 3, 'translated_text' => $it, 'status' => $status ) );
-};
-$str( 'content', "term:{$t['term_id']}:name", 'News', 'Notizie', $t['term_id'] ); $str( 'content', "term:{$t['term_id']}:description", 'All', 'Tutte', $t['term_id'] );
-$str( 'gettext', 'gettext:shopx', 'Cart', 'Carrello', null, 'shopx' ); $str( 'gettext', 'gettext:shopx:verb', 'Order', 'Ordina', null, 'shopx' ); $str( 'gettext', 'gettext:shopx:plural', '%s items', '%s pezzi', null, 'shopx' ); $str( 'gettext', 'gettext:shopx', 'Draft', 'Bozza', null, 'shopx', 'draft' );
-$str( 'menu', 'menu:5:item:12:title', 'Contacts', 'Contatti', 12 ); $str( 'seo_meta', "post:$a:seo:yoast_title", 'SEO', 'SEO it', $a );
-wp_cache_flush();
-$before = $state(); $run( 'legacy', true ); $r = $run( 'legacy' );
-OT_Test::same( array( 'languages' => 1, 'no_original' => 1, 'posts' => 3, 'seo' => 1, 'slug_only_drafts' => 1, 'strings' => 4, 'terms' => 1 ), $r['counts'], 'legacy counts' );
-$row = $v->get( 'post', $a, 'it' ); OT_Test::same( array( 'Chi siamo', $P( 'Ciao \\ "tu"' ), 'Corto', 'chi-siamo', 'publish', 'linked' ), array( $row->title, $row->content, $row->excerpt, $row->slug, $row->status, $row->mode ), 'legacy version' );
-$row = $v->get( 'post', $b, 'it' ); OT_Test::same( array( 'Parziale', 'linked', '1' ), array( $row->title, $row->mode, (string) $row->pending ), 'missing content follows the original and is pending' );
-$row = $v->get( 'post', $s, 'it' ); OT_Test::same( array( 'solo-slug', 'draft' ), array( $row->slug, $row->status ), 'slug alone is kept as a draft' );
-$row = $v->get( 'term', $t['term_id'], 'it' ); OT_Test::same( array( 'Notizie', 'Tutte', 'notizie' ), array( $row->title, $row->content, $row->slug ), 'legacy term' );
-OT_Test::same( array( '_yoast_wpseo_title' => 'SEO it' ), $v->meta( 'post', $a, 'it' ), 'legacy SEO text' );
-OT_Test::same( array( 'menu||Contacts' => 'Contatti', 'shopx|verb|Order' => 'Ordina', 'shopx||%s items' => '%s pezzi', 'shopx||Cart' => 'Carrello' ), $tr( 'it' ), 'legacy strings' );
-OT_Test::same( $before, $state(), 'legacy data are untouched' );
-$r = $run( 'legacy' ); OT_Test::same( array( 'no_original' => 1, 'skipped' => 8 ), $r['counts'], 'legacy second run adds nothing' );
-$live(); OT_Test::has( 'Ciao', OT_Test::get( '/it/chi-siamo/' )->body, 'legacy address' );
+Liberonda_Translate_Test::same( array( 'linked', 'publish', 'negozio', '2' ), array( $row->mode, $row->status, $row->slug, (string) $row->pending ), 'linked version, two sentences pending' );
+Liberonda_Translate_Test::has( 'Non vendiamo pesce &amp; patatine', $row->content, 'typographic quotes and entities matched' );
+Liberonda_Translate_Test::has( 'Leggi <a href="/open/">le nostre <em>belle</em> condizioni</a> ora', $row->content, 'sentence rebuilt around its tags, human translation first, exact case' );
+Liberonda_Translate_Test::has( '<p>Testo <strong>unito</strong></p>', $row->content, 'merged block' );
+Liberonda_Translate_Test::has( '<p>Half <b>known</b></p>', $row->content, 'no half translated sentence' );
+Liberonda_Translate_Test::has( 'Usa i tag &lt;b&gt;', $row->content, 'escaped markup stays escaped' );
+Liberonda_Translate_Test::has( 'alt="Un cane &quot;grande&quot;"', $row->content, 'attribute' );
+Liberonda_Translate_Test::has( 'Tom &amp; Jerry', $row->title, 'title' );
+$row = $v->get( 'post', $old, 'it' ); Liberonda_Translate_Test::same( array( "Prima riga\nSeconda riga", 'classico-uno' ), array( $row->content, $row->slug ), 'classic content by line, slug from meta, manual first' );
+Liberonda_Translate_Test::same( null, $v->get( 'post', $none, 'it' ), 'no version when nothing matched' );
+$row = $v->get( 'term', $of['term_id'], 'it' ); Liberonda_Translate_Test::same( array( 'Offerte', 'offerte' ), array( $row->title, $row->slug ), 'translatepress term' );
+Liberonda_Translate_Test::same( array( 'default|submit button|Search' => 'Cerca', 'default||Search' => 'Trova', 'shopx||%s item' => '%s pezzo', 'shopx||%s items' => '%s pezzi' ), $tr( 'it' ), 'gettext, context and plural' );
+Liberonda_Translate_Test::same( $before, $state(), 'TranslatePress data are untouched' );
+$r = $run( 'translatepress' ); Liberonda_Translate_Test::same( array( 0, 0, 0, 7 ), array( $r['counts']['posts'] ?? 0, $r['counts']['terms'] ?? 0, $r['counts']['strings'] ?? 0, $r['counts']['skipped'] ), 'translatepress second run adds nothing' );
+$live(); Liberonda_Translate_Test::has( 'Non vendiamo', Liberonda_Translate_Test::get( '/it/negozio/' )->body, 'translatepress address' );
 
 $reset();
-OT_Test::ok( is_wp_error( Importer::run( 'polylang', 0, false ) ), 'nothing to import' );
+Liberonda_Translate_Test::ok( is_wp_error( Importer::run( 'polylang', 0, false ) ), 'nothing to import' );
 $l->save( $saved );
 } )();

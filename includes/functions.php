@@ -2,10 +2,10 @@
 /**
  * Public template functions.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-use OpenTranslate\Plugin;
+use Liberonda\Translate\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * @return string
  */
-function opentranslate_current_language() {
+function liberonda_translate_current_language() {
 	return Plugin::languages()->current();
 }
 
@@ -23,16 +23,16 @@ function opentranslate_current_language() {
  *
  * @return array[] Keyed by code: code, name, locale, flag, url, current, translated.
  */
-function opentranslate_get_languages() {
+function liberonda_translate_get_languages() {
 	return Plugin::get( 'switcher' )->items();
 }
 
 /**
  * Prints the language switcher.
  *
- * @param array $args See the [opentranslate_switcher] shortcode.
+ * @param array $args See the [liberonda_translate_switcher] shortcode.
  */
-function opentranslate_switcher( $args = array() ) {
+function liberonda_translate_switcher( $args = array() ) {
 	echo Plugin::get( 'switcher' )->render( $args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in render().
 }
 
@@ -43,7 +43,7 @@ function opentranslate_switcher( $args = array() ) {
  * @param string      $lang Language code.
  * @return string
  */
-function opentranslate_get_permalink( $post, $lang ) {
+function liberonda_translate_get_permalink( $post, $lang ) {
 	return Plugin::languages()->in(
 		$lang,
 		static function () use ( $post ) {

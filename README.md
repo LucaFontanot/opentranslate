@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".wordpress-org/banner-1544x500.png" alt="OpenTranslate: one page, every language">
+  <img src=".wordpress-org/banner-1544x500.png" alt="Liberonda Translate: one page, every language">
 </p>
 
 <p align="center">
@@ -10,11 +10,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-0c4137" alt="License: GPL 2.0 or later"></a>
 </p>
 
-**OpenTranslate makes your WordPress site multilingual, for free.** Translate pages in the editor you already use, or sentence by sentence with the original at your side. Addresses, menus, SEO and your WooCommerce shop are translated too.
+**Liberonda Translate makes your WordPress site multilingual, for free.** Translate pages in the editor you already use, or sentence by sentence with the original at your side. Addresses, menus, SEO and your WooCommerce shop are translated too.
 
 There is no paid version, no limit on languages or pages, and no account to create.
 
-**[Download the latest version](https://github.com/LucaFontanot/opentranslate/releases/latest/download/opentranslate.zip)** · [Get started](#get-started) · [Questions](#questions) · [For developers](#for-developers)
+**[Download the latest version](https://github.com/LucaFontanot/opentranslate/releases/latest/download/liberonda-translate.zip)** · [Get started](#get-started) · [Questions](#questions) · [For developers](#for-developers)
 
 ## One page, not five copies
 
@@ -54,7 +54,7 @@ A site that reads as if it was written in their language: translated addresses s
 
 ![A translated page in Italian, with the language switcher in the menu](.wordpress-org/screenshot-5.png)
 
-Translations are stored on your site, so nothing is translated while a page loads. OpenTranslate sets no cookies for visitors and never redirects them because of their browser language.
+Translations are stored on your site, so nothing is translated while a page loads. Liberonda Translate sets no cookies for visitors and never redirects them because of their browser language.
 
 ## What it covers
 
@@ -83,18 +83,18 @@ On WordPress 6.9 and later, an assistant connected through the [MCP Adapter](htt
 
 You need WordPress 6.5 and PHP 7.4 or later.
 
-1. Download [`opentranslate.zip`](https://github.com/LucaFontanot/opentranslate/releases/latest/download/opentranslate.zip). In WordPress, go to **Plugins > Add New > Upload Plugin**, choose the file and activate it.
+1. Download [`liberonda-translate.zip`](https://github.com/LucaFontanot/opentranslate/releases/latest/download/liberonda-translate.zip). In WordPress, go to **Plugins > Add New > Upload Plugin**, choose the file and activate it.
 2. Check that **Settings > Permalinks** is not set to "Plain".
 3. Open **Translations > Languages** and add your languages. Turn off "Visible to visitors" for a language that is not ready.
 4. Open a page in the editor and use the language tabs, or choose it in **Translations** to work sentence by sentence.
 5. In **Translations > Site texts**, choose "Look for new texts" to translate menus, widgets and the texts of your theme and plugins.
-6. Show the language switcher: add the "Language switcher" block, the shortcode `[opentranslate_switcher]`, or a menu link whose address is `#opentranslate`.
+6. Show the language switcher: add the "Language switcher" block, the shortcode `[liberonda_translate_switcher]`, or a menu link whose address is `#liberonda-translate`.
 
 A version installed from GitHub does not update itself: to update, upload the new zip in the same way and confirm that it replaces the old one.
 
 ### Coming from another plugin?
 
-**From WP OpenTranslate**, the earlier version of this plugin, there is nothing to do by hand. Make a backup, then install and activate OpenTranslate: it turns the old plugin off, imports languages, translations and settings, checks that nothing is missing and removes the old plugin. A copy of the old data stays in the database. Do not delete the old plugin yourself before that: it would delete your translations with it.
+**From WP Liberonda Translate**, the earlier version of this plugin, there is nothing to do by hand. Make a backup, then install and activate Liberonda Translate: it turns the old plugin off, imports languages, translations and settings, checks that nothing is missing and removes the old plugin. A copy of the old data stays in the database. Do not delete the old plugin yourself before that: it would delete your translations with it.
 
 **From Polylang, WPML or TranslatePress**, make a backup, turn the other plugin off, then open **Translations > Settings > Import**. "Check" counts what would be imported without writing anything. The data of the old plugin is copied, never changed or deleted.
 

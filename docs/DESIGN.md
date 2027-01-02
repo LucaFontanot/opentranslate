@@ -1,4 +1,4 @@
-# OpenTranslate 2.0 design
+# Liberonda Translate 2.0 design
 
 ## Goal
 
@@ -49,7 +49,7 @@ reused across the whole site.
 
 ## Editing in a language
 
-`post.php?post=1&action=edit&ot_lang=it` opens the native editor. A request header (REST) or
+`post.php?post=1&action=edit&liberonda_translate_lang=it` opens the native editor. A request header (REST) or
 a hidden field (classic editor) carries the language. Reads return the version. Writes are
 diverted to it at `wp_insert_post_data`, after WordPress has sanitised them, and the original
 post is left untouched. No blocks are swapped inside a running editor.

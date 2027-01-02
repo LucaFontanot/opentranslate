@@ -1,10 +1,10 @@
-=== OpenTranslate ===
+=== Liberonda Translate – Multilingual Sites ===
 Contributors: lucafont
 Tags: multilingual, translation, translate, language switcher, woocommerce
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.2.0
+Stable tag: 1.0.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Translate your site in the normal WordPress editor or sentence by sentence, with
 
 == Description ==
 
-OpenTranslate makes a WordPress site available in more than one language. It is free software: there is no paid version, no limit on the number of languages and no account to create.
+Liberonda Translate makes a WordPress site available in more than one language. It is free software: there is no paid version, no limit on the number of languages and no account to create.
 
 A page stays one WordPress post. The language you write in is the post itself, and each other language is stored next to it as a complete version with its own title, text, excerpt and address. Visitors receive the stored version, so nothing is translated while a page loads.
 
@@ -41,12 +41,12 @@ Sentences you translate are remembered and offered again when the same sentence 
 * Drafts, and a history with the last 10 changes of each translation.
 * A Translator role, for people who translate published content but do not edit the originals.
 * Optional machine translation with a service you choose. See "External services" below.
-* Import from Polylang, WPML, TranslatePress and the earlier WP OpenTranslate plugin.
-* Content of other plugins, such as forms, when those plugins offer it to OpenTranslate. It appears next to your pages and is translated sentence by sentence.
-* WP-CLI commands under `wp opentranslate`, and a PHP class for other plugins.
+* Import from Polylang, WPML and TranslatePress.
+* Content of other plugins, such as forms, when those plugins offer it to Liberonda Translate. It appears next to your pages and is translated sentence by sentence.
+* WP-CLI commands under `wp liberonda-translate`, and a PHP class for other plugins.
 * AI assistants: on WordPress 6.9 and later, an assistant connected through the MCP Adapter plugin can read and write every language, within the permissions of its user.
 
-OpenTranslate sets no cookies for visitors and never redirects them because of their browser language. If you turn on the optional notice that offers visitors their own language, the browser remembers with local storage that it was closed.
+Liberonda Translate sets no cookies for visitors and never redirects them because of their browser language. If you turn on the optional notice that offers visitors their own language, the browser remembers with local storage that it was closed.
 
 = Good to know =
 
@@ -66,11 +66,9 @@ OpenTranslate sets no cookies for visitors and never redirects them because of t
 3. Open Translations > Languages, add your languages and save. Turn off "Visible to visitors" for a language that is not ready.
 4. Open Translations and choose a page to translate it sentence by sentence, or open the page in the editor and use the language tabs at the top.
 5. Open Translations > Site texts and choose "Look for new texts" to translate menus, widgets, theme and plugin texts.
-6. Show the language switcher: add the "Language switcher" block, the shortcode `[opentranslate_switcher]`, or a custom menu link whose address is `#opentranslate`.
+6. Show the language switcher: add the "Language switcher" block, the shortcode `[liberonda_translate_switcher]`, or a custom menu link whose address is `#liberonda-translate`.
 
 If you come from another multilingual plugin, make a backup first, then use Translations > Settings > Import. "Check" counts what would be imported without writing anything.
-
-If you come from WP OpenTranslate, make a backup and activate OpenTranslate. It turns the earlier plugin off, imports its translations and settings, checks them and removes it. A copy of its data stays in the database. Do not delete the earlier plugin before that, because it deletes its translations with it. On a multisite network, use the import in the settings of each site.
 
 == Frequently Asked Questions ==
 
@@ -84,7 +82,7 @@ Translations that follow the original take the new layout and mark only what is 
 
 = Which options does the switcher shortcode have? =
 
-`[opentranslate_switcher style="dropdown" flags="1" names="code" hide_current="1" hide_untranslated="1"]`
+`[liberonda_translate_switcher style="dropdown" flags="1" names="code" hide_current="1" hide_untranslated="1"]`
 
 `style` is `list` or `dropdown`, `names` is `full`, `code` or `none`, and the others are `0` or `1`.
 
@@ -118,13 +116,13 @@ The plugin works without any translation service. It can contact the services be
 
 = WordPress.org language packs =
 
-When an administrator saves the language list, or when the translations of WP OpenTranslate are taken over, WordPress downloads the official translation of WordPress for each listed language that is not installed yet. The request goes to api.wordpress.org with your WordPress version, and the files come from downloads.wordpress.org. No content of your site is sent.
+When an administrator saves the language list, WordPress downloads the official translation of WordPress for each listed language that is not installed yet. The request goes to api.wordpress.org with your WordPress version, and the files come from downloads.wordpress.org. No content of your site is sent.
 
 [Privacy policy](https://wordpress.org/about/privacy/)
 
 = Machine translation services =
 
-These are all optional. Nothing is sent until an administrator chooses a service in Translations > Settings **and** someone asks for an automatic translation, in the Translations screens, with the command `wp opentranslate translate`, or through a plugin or an AI assistant that you connected to the site.
+These are all optional. Nothing is sent until an administrator chooses a service in Translations > Settings **and** someone asks for an automatic translation, in the Translations screens, with the command `wp liberonda-translate translate`, or through a plugin or an AI assistant that you connected to the site.
 
 What is sent: the texts that are still missing in the chosen page, term, list of site texts or content of another plugin (title, sentences, excerpt and translatable custom fields such as SEO descriptions; for another plugin, the texts it asks to translate), the source and target language, and your key for the service. Sentences that were already translated on your site are not sent again. No data about your visitors is collected or sent, but the texts themselves are sent as they are, including any personal data written in them.
 
@@ -136,7 +134,7 @@ What is sent: the texts that are still missing in the chosen page, term, list of
 
 **OpenAI-compatible service**, sent to the address you enter, together with the model name, the names of the languages, fixed instructions and the notes for the translator you wrote in the settings. This can be a model on your own computer or server, such as Ollama, or a remote service, whose own terms and privacy policy apply. For OpenAI: [services agreement](https://openai.com/policies/services-agreement/), [privacy policy](https://openai.com/policies/privacy-policy/).
 
-**WordPress AI**, available on WordPress 7.0 and later. The same data as for an OpenAI-compatible service is handed to the AI service connected in Settings > Connectors, and WordPress sends it there. OpenTranslate does not see the key. The terms of the connected service apply:
+**WordPress AI**, available on WordPress 7.0 and later. The same data as for an OpenAI-compatible service is handed to the AI service connected in Settings > Connectors, and WordPress sends it there. Liberonda Translate does not see the key. The terms of the connected service apply:
 
 * Anthropic: [terms](https://www.anthropic.com/legal/commercial-terms), [privacy policy](https://www.anthropic.com/legal/privacy)
 * Google Gemini API: [terms](https://ai.google.dev/gemini-api/terms), [privacy policy](https://policies.google.com/privacy)
@@ -148,18 +146,5 @@ The flags come from [flag-icons](https://github.com/lipis/flag-icons), MIT licen
 
 == Changelog ==
 
-= 2.2.0 =
-* Other plugins can now offer their own content, such as forms, for translation. It appears in Translations next to your pages, with search and the state of each language, and is translated sentence by sentence, with automatic translation and the sentences you have already translated.
-* If the other plugin refuses a sentence, the reason is shown next to it and your text stays there.
-* This content can be written in any language of the site, not only in the default one.
-* Automatic translation keeps placeholders such as {field:email}, and translates the words of links written as [words](address) without touching the address.
-* Security: an automatic translation, of pages too, is used only if it leaves the shortcodes exactly as they are, attributes included. You are told when a sentence has to be translated by hand for this reason, and such a page stays a draft. If you change an attribute by hand, the editor points it out.
-* The sentences you have already translated stay with their language if you change the default language before you translate any page.
-* For developers: new PHP methods to register content, to translate texts and to use the translation memory. See the documentation on GitHub.
-
-= 2.1.0 =
-* Sites with WP OpenTranslate move to OpenTranslate on their own: activate the plugin, and it imports the translations and settings, checks them and removes the earlier plugin. Make a backup first.
-* The language switcher of WP OpenTranslate keeps working, as a shortcode, a block or a widget.
-
-= 2.0.0 =
-* First release of OpenTranslate, a complete rewrite of WP OpenTranslate. Translations made with the earlier plugin can be imported in Translations > Settings.
+= 1.0.0 =
+* First release.

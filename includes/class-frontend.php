@@ -2,10 +2,10 @@
 /**
  * Serves published versions to visitors.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -310,7 +310,7 @@ class Frontend {
 	 * @return array
 	 */
 	public function filter_calendar( $args ) {
-		return Plugin::languages()->is_default() ? $args : (array) $args + array( 'opentranslate' => Plugin::languages()->current() );
+		return Plugin::languages()->is_default() ? $args : (array) $args + array( 'liberonda_translate' => Plugin::languages()->current() );
 	}
 
 	/**

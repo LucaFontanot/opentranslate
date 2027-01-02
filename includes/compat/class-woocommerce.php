@@ -2,12 +2,12 @@
 /**
  * WooCommerce.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate\Compat;
+namespace Liberonda\Translate\Compat;
 
-use OpenTranslate\Plugin;
+use Liberonda\Translate\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,12 +21,12 @@ class Woocommerce {
 	/**
 	 * Order meta that holds the language. Orders in the default language do not have it.
 	 */
-	const LANGUAGE = '_opentranslate_lang';
+	const LANGUAGE = '_liberonda_translate_lang';
 
 	/**
 	 * Order item meta that holds the original product name.
 	 */
-	const ORIGINAL_NAME = '_opentranslate_name';
+	const ORIGINAL_NAME = '_liberonda_translate_name';
 
 	/**
 	 * Options shown to customers.
@@ -128,8 +128,8 @@ class Woocommerce {
 		foreach ( self::OPTIONS as $option ) {
 			add_filter( 'option_' . $option, array( $this, 'filter_option' ) );
 		}
-		add_filter( 'opentranslate_string_sources', array( $this, 'add_source' ) );
-		add_filter( 'opentranslate_scan', array( $this, 'scan' ), 10, 2 );
+		add_filter( 'liberonda_translate_string_sources', array( $this, 'add_source' ) );
+		add_filter( 'liberonda_translate_scan', array( $this, 'scan' ), 10, 2 );
 
 		// Orders.
 		add_action( 'woocommerce_before_order_object_save', array( $this, 'remember_language' ) );
@@ -200,7 +200,7 @@ class Woocommerce {
 	public function filter_rest_cache( $parts ) {
 		if ( ! Plugin::languages()->is_default() ) {
 			$lang    = Plugin::languages()->current();
-			$parts[] = $lang . wp_cache_get_last_changed( 'opentranslate' ) . ( ( (array) get_option( 'opentranslate_texts' ) )[ $lang ] ?? '' );
+			$parts[] = $lang . wp_cache_get_last_changed( 'liberonda_translate' ) . ( ( (array) get_option( 'liberonda_translate_texts' ) )[ $lang ] ?? '' );
 		}
 		return $parts;
 	}
@@ -369,14 +369,14 @@ class Woocommerce {
 			static function () use ( $context ) {
 				remove_meta_box( 'woocommerce-product-data', 'product', 'normal' );
 				add_meta_box(
-					'opentranslate-product-data',
-					__( 'Product data', 'opentranslate' ),
+					'lbt-product-data',
+					__( 'Product data', 'liberonda-translate' ),
 					static function () use ( $context ) {
 						printf(
 							'<p>%s <a href="%s">%s</a></p>',
-							esc_html__( 'Prices, stock, attributes and variations are the same in every language. The purchase note is translated sentence by sentence, attributes and variation descriptions in Translations > Site texts.', 'opentranslate' ),
+							esc_html__( 'Prices, stock, attributes and variations are the same in every language. The purchase note is translated sentence by sentence, attributes and variation descriptions in Translations > Site texts.', 'liberonda-translate' ),
 							esc_url( admin_url( 'post.php?action=edit&post=' . $context['id'] ) ),
-							esc_html__( 'Edit product data', 'opentranslate' )
+							esc_html__( 'Edit product data', 'liberonda-translate' )
 						);
 					},
 					'product',
@@ -446,7 +446,7 @@ class Woocommerce {
 	 * @return bool
 	 */
 	public function allow_translators( $prevent ) {
-		return $prevent && ! current_user_can( 'opentranslate_translate' );
+		return $prevent && ! current_user_can( 'liberonda_translate_translate' );
 	}
 
 	/**
@@ -509,7 +509,7 @@ class Woocommerce {
 	 * @return string[]
 	 */
 	public function add_source( $sources ) {
-		$sources['shop'] = __( 'Shop: attributes, variations, payments, shipping, taxes and emails', 'opentranslate' );
+		$sources['shop'] = __( 'Shop: attributes, variations, payments, shipping, taxes and emails', 'liberonda-translate' );
 		return $sources;
 	}
 
@@ -662,7 +662,7 @@ class Woocommerce {
 	public function print_language( $order ) {
 		if ( $order->get_meta( self::LANGUAGE ) ) {
 			$language = Plugin::languages()->get( $this->order_language( $order ) );
-			printf( '<p class="form-field form-field-wide">%s <strong>%s</strong></p>', esc_html__( 'Customer language:', 'opentranslate' ), esc_html( $language['name'] ) );
+			printf( '<p class="form-field form-field-wide">%s <strong>%s</strong></p>', esc_html__( 'Customer language:', 'liberonda-translate' ), esc_html( $language['name'] ) );
 		}
 	}
 

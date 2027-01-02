@@ -2,10 +2,10 @@
 /**
  * REST endpoints used by the admin screens.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Rest_Api {
 
-	const NS = 'opentranslate/v1';
+	const NS = 'liberonda-translate/v1';
 
 	/**
 	 * Registers hooks.
@@ -35,7 +35,7 @@ class Rest_Api {
 			return current_user_can( 'manage_options' );
 		};
 		$texts  = static function () {
-			return current_user_can( 'opentranslate_translate' );
+			return current_user_can( 'liberonda_translate_translate' );
 		};
 		$routes = array(
 			array( 'GET', '/(?P<type>post|term)/(?P<id>\d+)', 'tabs', array( $this, 'can_open' ) ),
@@ -123,7 +123,7 @@ class Rest_Api {
 	 * @return bool
 	 */
 	public function can_spend( $request ) {
-		return current_user_can( 'opentranslate_translate' ) && $this->can_translate( $request );
+		return current_user_can( 'liberonda_translate_translate' ) && $this->can_translate( $request );
 	}
 
 	/**
@@ -266,7 +266,7 @@ class Rest_Api {
 			// Visitors would see it before anyone has read it. The memory offers it in the Segments view.
 			return $view + array(
 				'held'    => count( $done ),
-				'warning' => $done ? __( 'Pages that visitors already see were not changed. The automatic texts wait there as suggestions, sentence by sentence.', 'opentranslate' ) : ( $machine->error ? $machine->error->get_error_message() : '' ),
+				'warning' => $done ? __( 'Pages that visitors already see were not changed. The automatic texts wait there as suggestions, sentence by sentence.', 'liberonda-translate' ) : ( $machine->error ? $machine->error->get_error_message() : '' ),
 			);
 		}
 		$data = array( 'rows' => array() );
@@ -322,7 +322,7 @@ class Rest_Api {
 				return Plugin::get( 'linked' )->restore( $r['type'], (int) $r['id'], $r['lang'], $this->limit_status( $r['type'], (int) $r['id'], $item['data'] ) );
 			}
 		}
-		return new \WP_Error( 'opentranslate_missing', __( 'This version no longer exists.', 'opentranslate' ), array( 'status' => 404 ) );
+		return new \WP_Error( 'liberonda_translate_missing', __( 'This version no longer exists.', 'liberonda-translate' ), array( 'status' => 404 ) );
 	}
 
 	/**
@@ -405,7 +405,7 @@ class Rest_Api {
 		$known     = array_keys( $languages->all() );
 		$versions  = $this->count_versions();
 		if ( $versions && $before && Languages::sanitize_code( $rows[0]['code'] ?? '' ) !== $before ) {
-			return new \WP_Error( 'opentranslate_default', __( 'The default language cannot change while translations exist: your original pages are written in it.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_default', __( 'The default language cannot change while translations exist: your original pages are written in it.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		$saved = $languages->save( $rows );
 		if ( is_wp_error( $saved ) ) {
@@ -416,14 +416,14 @@ class Rest_Api {
 			foreach ( array_diff( array_keys( $languages->all() ), $known ) as $code ) {
 				if ( $code !== $languages->default_code() && get_page_by_path( $code ) ) {
 					/* translators: %s: language code. */
-					$notes[] = sprintf( __( 'A page of the site already uses the address /%s/. It is hidden by the new language: change the address of that page.', 'opentranslate' ), $code );
+					$notes[] = sprintf( __( 'A page of the site already uses the address /%s/. It is hidden by the new language: change the address of that page.', 'liberonda-translate' ), $code );
 				}
 			}
 		}
 		if ( current_user_can( 'install_languages' ) ) {
 			foreach ( $languages->install_packs() as $name ) {
 				/* translators: %s: language name. */
-				$notes[] = sprintf( __( 'WordPress has no language pack for %s, or it could not be downloaded.', 'opentranslate' ), $name );
+				$notes[] = sprintf( __( 'WordPress has no language pack for %s, or it could not be downloaded.', 'liberonda-translate' ), $name );
 			}
 		}
 		return array(
@@ -450,7 +450,7 @@ class Rest_Api {
 	 */
 	public function save_settings( $r ) {
 		$in       = (array) $r->get_json_params();
-		$settings = wp_parse_args( (array) get_option( 'opentranslate_settings', array() ), Plugin::defaults() );
+		$settings = wp_parse_args( (array) get_option( 'liberonda_translate_settings', array() ), Plugin::defaults() );
 		$choices  = array(
 			'url_mode'         => array( 'prefix', 'domain' ),
 			'untranslated'     => array( 'original', 'default' ),
@@ -471,10 +471,10 @@ class Rest_Api {
 				$settings[ $key ] = sanitize_textarea_field( (string) $in[ $key ] );
 			}
 		}
-		update_option( 'opentranslate_settings', $settings );
+		update_option( 'liberonda_translate_settings', $settings );
 
 		if ( isset( $in['credentials'] ) && is_array( $in['credentials'] ) ) {
-			$all = (array) get_option( 'opentranslate_credentials', array() );
+			$all = (array) get_option( 'liberonda_translate_credentials', array() );
 			foreach ( Plugin::get( 'machine' )->providers() as $name => $provider ) {
 				foreach ( $provider['fields'] as $field ) {
 					$value = $in['credentials'][ $name ][ $field ] ?? null;
@@ -484,7 +484,7 @@ class Rest_Api {
 					}
 				}
 			}
-			update_option( 'opentranslate_credentials', $all, false );
+			update_option( 'liberonda_translate_credentials', $all, false );
 		}
 		return array( 'saved' => true );
 	}

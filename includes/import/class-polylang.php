@@ -2,10 +2,10 @@
 /**
  * Imports from Polylang.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate\Import;
+namespace Liberonda\Translate\Import;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -234,11 +234,11 @@ class Polylang extends Base {
 		$options = self::option( 'polylang' );
 		$mode    = (int) ( $options['force_lang'] ?? 1 );
 		if ( $mode > 1 ) {
-			$this->note_addresses( __( 'one domain or subdomain for each language', 'opentranslate' ) );
+			$this->note_addresses( __( 'one domain or subdomain for each language', 'liberonda-translate' ) );
 		} elseif ( 0 === $mode ) {
-			$this->note_addresses( __( 'no language in the address', 'opentranslate' ) );
+			$this->note_addresses( __( 'no language in the address', 'liberonda-translate' ) );
 		} elseif ( empty( $options['hide_default'] ) ) {
-			$this->note_addresses( __( 'the default language has a prefix too', 'opentranslate' ) );
+			$this->note_addresses( __( 'the default language has a prefix too', 'liberonda-translate' ) );
 		}
 	}
 }

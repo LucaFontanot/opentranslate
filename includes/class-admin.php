@@ -2,10 +2,10 @@
 /**
  * Admin screens, editor tabs and list columns.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Admin {
 
-	const CAP = 'opentranslate_translate';
+	const CAP = 'liberonda_translate_translate';
 
 	/**
 	 * Registers hooks.
@@ -28,7 +28,7 @@ class Admin {
 		add_action( 'add_meta_boxes', array( $this, 'classic_box' ), 10, 2 );
 		add_action( 'admin_init', array( $this, 'columns' ), 99 );
 		add_action( 'admin_notices', array( $this, 'conflict_notice' ) );
-		add_filter( 'plugin_action_links_' . plugin_basename( OPENTRANSLATE_FILE ), array( $this, 'action_links' ) );
+		add_filter( 'plugin_action_links_' . plugin_basename( LIBERONDA_TRANSLATE_FILE ), array( $this, 'action_links' ) );
 	}
 
 	/**
@@ -38,7 +38,7 @@ class Admin {
 	 * @return string
 	 */
 	public static function url( array $args = array() ) {
-		return add_query_arg( array_merge( array( 'page' => 'opentranslate' ), $args ), admin_url( 'admin.php' ) );
+		return add_query_arg( array_merge( array( 'page' => 'liberonda-translate' ), $args ), admin_url( 'admin.php' ) );
 	}
 
 	/**
@@ -54,7 +54,7 @@ class Admin {
 			'action' => 'edit',
 		);
 		if ( Plugin::languages()->default_code() !== $lang ) {
-			$args['ot_lang'] = $lang;
+			$args['liberonda_translate_lang'] = $lang;
 		}
 		return add_query_arg( $args, admin_url( 'post.php' ) );
 	}
@@ -63,11 +63,11 @@ class Admin {
 	 * Menu.
 	 */
 	public function menu() {
-		add_menu_page( __( 'Translations', 'opentranslate' ), __( 'Translations', 'opentranslate' ), self::CAP, 'opentranslate', array( $this, 'page_overview' ), 'dashicons-translation', 26 );
-		add_submenu_page( 'opentranslate', __( 'Translations', 'opentranslate' ), __( 'Content', 'opentranslate' ), self::CAP, 'opentranslate', array( $this, 'page_overview' ) );
-		add_submenu_page( 'opentranslate', __( 'Site texts', 'opentranslate' ), __( 'Site texts', 'opentranslate' ), self::CAP, 'opentranslate-strings', array( $this, 'page_app' ) );
-		add_submenu_page( 'opentranslate', __( 'Languages', 'opentranslate' ), __( 'Languages', 'opentranslate' ), 'manage_options', 'opentranslate-languages', array( $this, 'page_app' ) );
-		add_submenu_page( 'opentranslate', __( 'Translation settings', 'opentranslate' ), __( 'Settings', 'opentranslate' ), 'manage_options', 'opentranslate-settings', array( $this, 'page_app' ) );
+		add_menu_page( __( 'Translations', 'liberonda-translate' ), __( 'Translations', 'liberonda-translate' ), self::CAP, 'liberonda-translate', array( $this, 'page_overview' ), 'dashicons-translation', 26 );
+		add_submenu_page( 'liberonda-translate', __( 'Translations', 'liberonda-translate' ), __( 'Content', 'liberonda-translate' ), self::CAP, 'liberonda-translate', array( $this, 'page_overview' ) );
+		add_submenu_page( 'liberonda-translate', __( 'Site texts', 'liberonda-translate' ), __( 'Site texts', 'liberonda-translate' ), self::CAP, 'liberonda-translate-strings', array( $this, 'page_app' ) );
+		add_submenu_page( 'liberonda-translate', __( 'Languages', 'liberonda-translate' ), __( 'Languages', 'liberonda-translate' ), 'manage_options', 'liberonda-translate-languages', array( $this, 'page_app' ) );
+		add_submenu_page( 'liberonda-translate', __( 'Translation settings', 'liberonda-translate' ), __( 'Settings', 'liberonda-translate' ), 'manage_options', 'liberonda-translate-settings', array( $this, 'page_app' ) );
 	}
 
 	/**
@@ -77,7 +77,7 @@ class Admin {
 	 * @return string[]
 	 */
 	public function action_links( $links ) {
-		array_unshift( $links, '<a href="' . esc_url( admin_url( 'admin.php?page=opentranslate-languages' ) ) . '">' . esc_html__( 'Languages', 'opentranslate' ) . '</a>' );
+		array_unshift( $links, '<a href="' . esc_url( admin_url( 'admin.php?page=liberonda-translate-languages' ) ) . '">' . esc_html__( 'Languages', 'liberonda-translate' ) . '</a>' );
 		return $links;
 	}
 
@@ -95,13 +95,12 @@ class Admin {
 					'Polylang'         => defined( 'POLYLANG_VERSION' ),
 					'WPML'             => defined( 'ICL_SITEPRESS_VERSION' ),
 					'TranslatePress'   => defined( 'TRP_PLUGIN_VERSION' ),
-					'WP OpenTranslate' => defined( 'WPOT_VERSION' ),
 				)
 			)
 		);
 		if ( $found ) {
 			/* translators: %s: plugin names. */
-			echo '<div class="notice notice-error"><p>' . esc_html( sprintf( __( 'OpenTranslate cannot work together with %s: both change the addresses of the site, which can cause endless redirects. Turn the other plugin off. Its translations stay in the database and can still be imported from Translations > Settings.', 'opentranslate' ), implode( ', ', $found ) ) ) . '</p></div>';
+			echo '<div class="notice notice-error"><p>' . esc_html( sprintf( __( 'Liberonda Translate cannot work together with %s: both change the addresses of the site, which can cause endless redirects. Turn the other plugin off. Its translations stay in the database and can still be imported from Translations > Settings.', 'liberonda-translate' ), implode( ', ', $found ) ) ) . '</p></div>';
 		}
 	}
 
@@ -117,29 +116,29 @@ class Admin {
 	private function screen() {
 		// phpcs:disable WordPress.Security.NonceVerification -- Selects a view.
 		$page = isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : '';
-		if ( 'opentranslate' === $page ) {
+		if ( 'liberonda-translate' === $page ) {
 			return isset( $_GET['object'], $_GET['id'], $_GET['lang'] ) ? 'translate' : 'overview';
 		}
 		// phpcs:enable
-		return 0 === strpos( $page, 'opentranslate-' ) ? substr( $page, 14 ) : '';
+		return 0 === strpos( $page, 'liberonda-translate-' ) ? substr( $page, 20 ) : '';
 	}
 
 	/**
 	 * Assets of the plugin screens, the lists and the classic editor.
 	 */
 	public function enqueue() {
-		wp_register_style( 'opentranslate-admin', OPENTRANSLATE_URL . 'assets/css/admin.css', array( 'wp-components' ), OPENTRANSLATE_VERSION );
+		wp_register_style( 'liberonda_translate_admin', LIBERONDA_TRANSLATE_URL . 'assets/css/admin.css', array( 'wp-components' ), LIBERONDA_TRANSLATE_VERSION );
 		$current = get_current_screen();
 		$screen  = $this->screen();
 		if ( $screen || ( $current && in_array( $current->base, array( 'edit', 'edit-tags', 'term', 'post' ), true ) ) ) {
-			wp_enqueue_style( 'opentranslate-admin' );
+			wp_enqueue_style( 'liberonda_translate_admin' );
 		}
 		if ( ! $screen ) {
 			return;
 		}
-		wp_enqueue_script( 'opentranslate-admin', OPENTRANSLATE_URL . 'assets/js/admin.js', array( 'wp-element', 'wp-components', 'wp-api-fetch', 'wp-i18n' ), OPENTRANSLATE_VERSION, true );
-		wp_set_script_translations( 'opentranslate-admin', 'opentranslate' );
-		wp_add_inline_script( 'opentranslate-admin', 'window.openTranslate = ' . wp_json_encode( $this->data( $screen ), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+		wp_enqueue_script( 'liberonda_translate_admin', LIBERONDA_TRANSLATE_URL . 'assets/js/admin.js', array( 'wp-element', 'wp-components', 'wp-api-fetch', 'wp-i18n' ), LIBERONDA_TRANSLATE_VERSION, true );
+		wp_set_script_translations( 'liberonda_translate_admin', 'liberonda-translate' );
+		wp_add_inline_script( 'liberonda_translate_admin', 'window.liberondaTranslate = ' . wp_json_encode( $this->data( $screen ), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
 	}
 
 	/**
@@ -155,15 +154,15 @@ class Admin {
 			'screen'    => $screen,
 			'languages' => array_values( $languages->all() ),
 			'default'   => $languages->default_code(),
-			'flags'     => OPENTRANSLATE_URL . 'assets/svg/',
+			'flags'     => LIBERONDA_TRANSLATE_URL . 'assets/svg/',
 			'codes'     => array_map( 'strval', array_keys( (array) ( $GLOBALS['shortcode_tags'] ?? array() ) ) ),
-			'machine'   => '' !== $machine->provider() && current_user_can( 'opentranslate_translate' ),
+			'machine'   => '' !== $machine->provider() && current_user_can( 'liberonda_translate_translate' ),
 			'admin'     => current_user_can( 'manage_options' ),
 			'urls'      => array(
 				'overview'  => self::url(),
-				'strings'   => admin_url( 'admin.php?page=opentranslate-strings' ),
-				'languages' => admin_url( 'admin.php?page=opentranslate-languages' ),
-				'settings'  => admin_url( 'admin.php?page=opentranslate-settings' ),
+				'strings'   => admin_url( 'admin.php?page=liberonda-translate-strings' ),
+				'languages' => admin_url( 'admin.php?page=liberonda-translate-languages' ),
+				'settings'  => admin_url( 'admin.php?page=liberonda-translate-settings' ),
 			),
 		);
 		if ( 'translate' === $screen ) {
@@ -176,7 +175,7 @@ class Admin {
 			$data['permalinks'] = (bool) get_option( 'permalink_structure' );
 			$data['menusUrl']   = wp_is_block_theme() ? admin_url( 'site-editor.php' ) : admin_url( 'nav-menus.php' );
 		} elseif ( 'settings' === $screen && $data['admin'] ) {
-			$data['settings']  = wp_parse_args( (array) get_option( 'opentranslate_settings', array() ), Plugin::defaults() );
+			$data['settings']  = wp_parse_args( (array) get_option( 'liberonda_translate_settings', array() ), Plugin::defaults() );
 			$data['providers'] = array();
 			foreach ( $machine->providers() as $key => $provider ) {
 				$fields = array();
@@ -185,7 +184,7 @@ class Admin {
 					$fields[ $field ] = array(
 						// Keys never reach the browser again once saved.
 						'value'  => 'key' === $field && '' !== $value ? '••••••••' : $value,
-						'locked' => defined( strtoupper( "OPENTRANSLATE_{$key}_{$field}" ) ),
+						'locked' => defined( strtoupper( "LIBERONDA_TRANSLATE_{$key}_{$field}" ) ),
 					);
 				}
 				$data['providers'][] = array(
@@ -269,7 +268,7 @@ class Admin {
 				$data['editUrl']     = 'all' === $lang ? '' : self::editor_url( $id, $lang );
 				$data['originalUrl'] = self::editor_url( $id, $languages->default_code() );
 			}
-			$data['viewUrl'] = $view ? add_query_arg( 'preview', 'true', opentranslate_get_permalink( $id, $first ) ) : '';
+			$data['viewUrl'] = $view ? add_query_arg( 'preview', 'true', liberonda_translate_get_permalink( $id, $first ) ) : '';
 		} else {
 			$term          = get_term( $id );
 			$data['title'] = $term->name;
@@ -333,16 +332,16 @@ class Admin {
 	 */
 	public static function state( $info ) {
 		if ( ! $info ) {
-			return array( 'missing', __( 'Not translated', 'opentranslate' ) );
+			return array( 'missing', __( 'Not translated', 'liberonda-translate' ) );
 		}
 		if ( (int) $info->pending > 0 ) {
 			if ( 'linked' !== $info->mode ) {
-				return array( 'pending', __( 'Original changed', 'opentranslate' ) );
+				return array( 'pending', __( 'Original changed', 'liberonda-translate' ) );
 			}
 			/* translators: %d: number of sentences. */
-			return array( 'pending', sprintf( _n( '%d to translate', '%d to translate', (int) $info->pending, 'opentranslate' ), (int) $info->pending ) );
+			return array( 'pending', sprintf( _n( '%d to translate', '%d to translate', (int) $info->pending, 'liberonda-translate' ), (int) $info->pending ) );
 		}
-		return 'publish' === $info->status ? array( 'done', __( 'Published', 'opentranslate' ) ) : array( 'draft', __( 'Draft', 'opentranslate' ) );
+		return 'publish' === $info->status ? array( 'done', __( 'Published', 'liberonda-translate' ) ) : array( 'draft', __( 'Draft', 'liberonda-translate' ) );
 	}
 
 	/**
@@ -353,10 +352,10 @@ class Admin {
 	 */
 	private static function source_state( $state ) {
 		$labels = array(
-			'original' => __( 'Original', 'opentranslate' ),
-			'pending'  => __( 'Incomplete', 'opentranslate' ),
-			'draft'    => __( 'Draft', 'opentranslate' ),
-			'done'     => __( 'Translated', 'opentranslate' ),
+			'original' => __( 'Original', 'liberonda-translate' ),
+			'pending'  => __( 'Incomplete', 'liberonda-translate' ),
+			'draft'    => __( 'Draft', 'liberonda-translate' ),
+			'done'     => __( 'Translated', 'liberonda-translate' ),
 		);
 		return isset( $labels[ $state ] ) ? array( $state, $labels[ $state ] ) : self::state( null );
 	}
@@ -377,13 +376,13 @@ class Admin {
 		foreach ( $languages->all() as $code => $language ) {
 			$default = $is_source ? $item && $item['language'] === $code : $languages->default_code() === $code;
 			$info    = $summary[ $code ] ?? null;
-			$state   = $default ? array( 'original', __( 'Original', 'opentranslate' ) ) : self::state( $info );
+			$state   = $default ? array( 'original', __( 'Original', 'liberonda-translate' ) ) : self::state( $info );
 			$state   = $is_source ? self::source_state( $item['status'][ $code ] ?? '' ) : $state;
 			$list[]  = array(
 				'code'     => $code,
 				'name'     => $language['name'],
 				'rtl'      => $language['rtl'],
-				'flag'     => $language['flag'] ? OPENTRANSLATE_URL . 'assets/svg/' . $language['flag'] . '.svg' : '',
+				'flag'     => $language['flag'] ? LIBERONDA_TRANSLATE_URL . 'assets/svg/' . $language['flag'] . '.svg' : '',
 				'state'    => $state[0],
 				'label'    => $state[1],
 				'exists'   => $default || $info,
@@ -426,11 +425,11 @@ class Admin {
 	 */
 	private function chip( $type, $id, array $lang, array $state, $text ) {
 		if ( 'original' === $state[0] ) {
-			return '<span class="ot-chip">' . esc_html( $state[1] ) . '</span>';
+			return '<span class="lbt-chip">' . esc_html( $state[1] ) . '</span>';
 		}
 		$label = $lang['name'] . ': ' . $state[1];
 		return sprintf(
-			'<a class="ot-chip is-%1$s" href="%2$s" title="%3$s" aria-label="%3$s" data-lang="%4$s">%5$s</a>',
+			'<a class="lbt-chip is-%1$s" href="%2$s" title="%3$s" aria-label="%3$s" data-lang="%4$s">%5$s</a>',
 			esc_attr( $state[0] ),
 			esc_url( self::segments_url( $type, $id, $lang['code'] ) ),
 			esc_attr( $label ),
@@ -471,9 +470,9 @@ class Admin {
 		if ( ! in_array( $pagenow, array( 'post.php', 'post-new.php' ), true ) || ! $this->has_tabs( $post ) ) {
 			return;
 		}
-		wp_enqueue_style( 'opentranslate-admin', OPENTRANSLATE_URL . 'assets/css/admin.css', array( 'wp-components' ), OPENTRANSLATE_VERSION );
-		wp_enqueue_script( 'opentranslate-editor', OPENTRANSLATE_URL . 'assets/js/editor.js', array( 'wp-element', 'wp-components', 'wp-api-fetch', 'wp-blocks', 'wp-data', 'wp-notices', 'wp-plugins', 'wp-editor', 'wp-i18n' ), OPENTRANSLATE_VERSION, true );
-		wp_set_script_translations( 'opentranslate-editor', 'opentranslate' );
+		wp_enqueue_style( 'liberonda_translate_admin', LIBERONDA_TRANSLATE_URL . 'assets/css/admin.css', array( 'wp-components' ), LIBERONDA_TRANSLATE_VERSION );
+		wp_enqueue_script( 'liberonda_translate_editor', LIBERONDA_TRANSLATE_URL . 'assets/js/editor.js', array( 'wp-element', 'wp-components', 'wp-api-fetch', 'wp-blocks', 'wp-data', 'wp-notices', 'wp-plugins', 'wp-editor', 'wp-i18n' ), LIBERONDA_TRANSLATE_VERSION, true );
+		wp_set_script_translations( 'liberonda_translate_editor', 'liberonda-translate' );
 		$data = array(
 			'id'         => $post->ID,
 			'lang'       => $this->editing_lang(),
@@ -486,7 +485,7 @@ class Admin {
 			$data['source']  = $source ? Linked::hash( $source ) : '';
 			$data['unsaved'] = Plugin::get( 'editing' )->unsaved();
 		}
-		wp_add_inline_script( 'opentranslate-editor', 'window.openTranslateEditor = ' . wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+		wp_add_inline_script( 'liberonda_translate_editor', 'window.liberondaTranslateEditor = ' . wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
 	}
 
 	/**
@@ -514,15 +513,15 @@ class Admin {
 		}
 		$lang = $this->editing_lang();
 		$new  = 'auto-draft' === $post->post_status;
-		echo '<nav class="ot-tabs is-classic" aria-label="' . esc_attr__( 'Language', 'opentranslate' ) . '">';
+		echo '<nav class="lbt-tabs is-classic" aria-label="' . esc_attr__( 'Language', 'liberonda-translate' ) . '">';
 		foreach ( $this->tabs( 'post', $post->ID ) as $tab ) {
 			$inner = ( $tab['flag'] ? '<img src="' . esc_url( $tab['flag'] ) . '" alt="" />' : '' ) . '<span>' . esc_html( $tab['name'] ) . '</span><small class="is-' . esc_attr( $tab['state'] ) . '">' . esc_html( $tab['label'] ) . '</small>';
 			if ( $tab['code'] === $lang ) {
-				echo '<a class="ot-tab is-active" aria-current="page" href="' . esc_url( $tab['editor'] ) . '">' . $inner . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+				echo '<a class="lbt-tab is-active" aria-current="page" href="' . esc_url( $tab['editor'] ) . '">' . $inner . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 			} elseif ( $new ) {
-				echo '<span class="ot-tab is-disabled" title="' . esc_attr__( 'Save the draft first.', 'opentranslate' ) . '">' . $inner . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+				echo '<span class="lbt-tab is-disabled" title="' . esc_attr__( 'Save the draft first.', 'liberonda-translate' ) . '">' . $inner . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 			} else {
-				echo '<a class="ot-tab" href="' . esc_url( $tab['editor'] ) . '">' . $inner . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+				echo '<a class="lbt-tab" href="' . esc_url( $tab['editor'] ) . '">' . $inner . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 			}
 		}
 		echo '</nav>';
@@ -543,17 +542,17 @@ class Admin {
 		}
 		$language = Plugin::languages()->get( $this->editing_lang() );
 		add_meta_box(
-			'opentranslate',
+			'liberonda_translate',
 			$language['name'],
 			function () use ( $post, $language ) {
 				$version = Plugin::versions()->get( 'post', $post->ID, $language['code'] );
 				?>
-				<p><?php esc_html_e( 'The title, text, excerpt and address belong to this language. Everything else is shared by all languages.', 'opentranslate' ); ?></p>
+				<p><?php esc_html_e( 'The title, text, excerpt and address belong to this language. Everything else is shared by all languages.', 'liberonda-translate' ); ?></p>
 				<p>
-					<label for="ot_slug"><?php esc_html_e( 'Address (slug)', 'opentranslate' ); ?></label>
-					<input type="text" class="widefat" id="ot_slug" name="ot_slug" value="<?php echo esc_attr( $version ? urldecode( $version->slug ) : '' ); ?>" placeholder="<?php echo esc_attr( urldecode( $post->post_name ) ); ?>" />
+					<label for="liberonda_translate_slug"><?php esc_html_e( 'Address (slug)', 'liberonda-translate' ); ?></label>
+					<input type="text" class="widefat" id="liberonda_translate_slug" name="liberonda_translate_slug" value="<?php echo esc_attr( $version ? urldecode( $version->slug ) : '' ); ?>" placeholder="<?php echo esc_attr( urldecode( $post->post_name ) ); ?>" />
 				</p>
-				<p><a href="<?php echo esc_url( self::segments_url( 'post', $post->ID, $language['code'] ) ); ?>"><?php esc_html_e( 'Translate sentence by sentence', 'opentranslate' ); ?></a></p>
+				<p><a href="<?php echo esc_url( self::segments_url( 'post', $post->ID, $language['code'] ) ); ?>"><?php esc_html_e( 'Translate sentence by sentence', 'liberonda-translate' ); ?></a></p>
 				<?php
 			},
 			null,
@@ -575,7 +574,7 @@ class Admin {
 			return;
 		}
 		$head = static function ( $columns ) {
-			$columns['opentranslate'] = __( 'Languages', 'opentranslate' );
+			$columns['liberonda_translate'] = __( 'Languages', 'liberonda-translate' );
 			return $columns;
 		};
 		foreach ( Plugin::post_types() as $type ) {
@@ -583,7 +582,7 @@ class Admin {
 			add_action(
 				"manage_{$type}_posts_custom_column",
 				function ( $column, $id ) {
-					if ( 'opentranslate' === $column ) {
+					if ( 'liberonda_translate' === $column ) {
 						global $wp_query;
 						Plugin::versions()->prime_summary( 'post', wp_list_pluck( array_filter( (array) $wp_query->posts, 'is_object' ), 'ID' ) );
 						echo $this->chips( 'post', $id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in chip().
@@ -598,7 +597,7 @@ class Admin {
 			add_filter(
 				"manage_{$taxonomy}_custom_column",
 				function ( $html, $column, $id ) {
-					if ( 'opentranslate' !== $column ) {
+					if ( 'liberonda_translate' !== $column ) {
 						return $html;
 					}
 					$this->prime_term_rows( (int) $id );
@@ -610,7 +609,7 @@ class Admin {
 			add_action(
 				"{$taxonomy}_edit_form_fields",
 				function ( $term ) {
-					echo '<tr class="form-field"><th scope="row">' . esc_html__( 'Languages', 'opentranslate' ) . '</th><td>' . $this->chips( 'term', $term->term_id ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in chip().
+					echo '<tr class="form-field"><th scope="row">' . esc_html__( 'Languages', 'liberonda-translate' ) . '</th><td>' . $this->chips( 'term', $term->term_id ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in chip().
 				}
 			);
 		}
@@ -663,7 +662,7 @@ class Admin {
 		foreach ( Plugin::languages()->secondary() as $code => $language ) {
 			$html .= $this->chip( $type, $id, $language, self::state( $summary[ $code ] ?? null ), false ) . ' ';
 		}
-		return '<span class="ot-chips">' . $html . '</span>';
+		return '<span class="lbt-chips">' . $html . '</span>';
 	}
 
 	/*
@@ -674,7 +673,7 @@ class Admin {
 	 * Container of the JavaScript screens.
 	 */
 	public function page_app() {
-		echo '<div class="wrap ot-wrap"><h1>' . esc_html( get_admin_page_title() ) . '</h1><hr class="wp-header-end" /><div id="opentranslate-app"><p>' . esc_html__( 'Loading…', 'opentranslate' ) . '</p></div></div>';
+		echo '<div class="wrap lbt-wrap"><h1>' . esc_html( get_admin_page_title() ) . '</h1><hr class="wp-header-end" /><div id="lbt-app"><p>' . esc_html__( 'Loading…', 'liberonda-translate' ) . '</p></div></div>';
 	}
 
 	/**
@@ -682,15 +681,15 @@ class Admin {
 	 */
 	public function page_overview() {
 		if ( 'translate' === $this->screen() ) {
-			echo '<div class="wrap ot-wrap"><div id="opentranslate-app"><p>' . esc_html__( 'Loading…', 'opentranslate' ) . '</p></div></div>';
+			echo '<div class="wrap lbt-wrap"><div id="lbt-app"><p>' . esc_html__( 'Loading…', 'liberonda-translate' ) . '</p></div></div>';
 			return;
 		}
 		$languages = Plugin::languages()->secondary();
-		echo '<div class="wrap ot-wrap"><h1 class="wp-heading-inline">' . esc_html__( 'Translations', 'opentranslate' ) . '</h1><hr class="wp-header-end" />';
+		echo '<div class="wrap lbt-wrap"><h1 class="wp-heading-inline">' . esc_html__( 'Translations', 'liberonda-translate' ) . '</h1><hr class="wp-header-end" />';
 		if ( ! $languages ) {
-			echo '<div class="ot-empty"><h2>' . esc_html__( 'Which languages does your site speak?', 'opentranslate' ) . '</h2><p>' . esc_html__( 'Add a language, then translate each page in the normal editor or sentence by sentence.', 'opentranslate' ) . '</p>';
+			echo '<div class="lbt-empty"><h2>' . esc_html__( 'Which languages does your site speak?', 'liberonda-translate' ) . '</h2><p>' . esc_html__( 'Add a language, then translate each page in the normal editor or sentence by sentence.', 'liberonda-translate' ) . '</p>';
 			if ( current_user_can( 'manage_options' ) ) {
-				echo '<p><a class="button button-primary button-hero" href="' . esc_url( admin_url( 'admin.php?page=opentranslate-languages' ) ) . '">' . esc_html__( 'Add a language', 'opentranslate' ) . '</a></p>';
+				echo '<p><a class="button button-primary button-hero" href="' . esc_url( admin_url( 'admin.php?page=liberonda-translate-languages' ) ) . '">' . esc_html__( 'Add a language', 'liberonda-translate' ) . '</a></p>';
 			}
 			echo '</div></div>';
 			return;
@@ -737,17 +736,17 @@ class Admin {
 			$found = 'term' === $object_type ? $this->find_terms( $name, $todo, $search, $page ) : $this->find_posts( $name, $todo, $search, $page );
 		}
 
-		echo '<form method="get" class="ot-filters"><input type="hidden" name="page" value="opentranslate" />';
-		echo '<label class="screen-reader-text" for="ot-kind">' . esc_html__( 'Content type', 'opentranslate' ) . '</label><select id="ot-kind" name="kind">';
+		echo '<form method="get" class="lbt-filters"><input type="hidden" name="page" value="liberonda-translate" />';
+		echo '<label class="screen-reader-text" for="lbt-kind">' . esc_html__( 'Content type', 'liberonda-translate' ) . '</label><select id="lbt-kind" name="kind">';
 		foreach ( $types as $key => $label ) {
 			echo '<option value="' . esc_attr( $key ) . '"' . selected( $kind, $key, false ) . '>' . esc_html( $label ) . '</option>';
 		}
-		echo '</select> <label class="screen-reader-text" for="ot-todo">' . esc_html__( 'State', 'opentranslate' ) . '</label><select id="ot-todo" name="todo"><option value="">' . esc_html__( 'Everything', 'opentranslate' ) . '</option>';
+		echo '</select> <label class="screen-reader-text" for="lbt-todo">' . esc_html__( 'State', 'liberonda-translate' ) . '</label><select id="lbt-todo" name="todo"><option value="">' . esc_html__( 'Everything', 'liberonda-translate' ) . '</option>';
 		foreach ( $languages as $code => $language ) {
 			/* translators: %s: language name. */
-			echo '<option value="' . esc_attr( $code ) . '"' . selected( $todo, $code, false ) . '>' . esc_html( sprintf( __( 'To do in %s', 'opentranslate' ), $language['name'] ) ) . '</option>';
+			echo '<option value="' . esc_attr( $code ) . '"' . selected( $todo, $code, false ) . '>' . esc_html( sprintf( __( 'To do in %s', 'liberonda-translate' ), $language['name'] ) ) . '</option>';
 		}
-		echo '</select> <label class="screen-reader-text" for="ot-search">' . esc_html__( 'Search', 'opentranslate' ) . '</label><input type="search" id="ot-search" name="s" value="' . esc_attr( $search ) . '" placeholder="' . esc_attr__( 'Search…', 'opentranslate' ) . '" /> <button class="button">' . esc_html__( 'Filter', 'opentranslate' ) . '</button></form>';
+		echo '</select> <label class="screen-reader-text" for="lbt-search">' . esc_html__( 'Search', 'liberonda-translate' ) . '</label><input type="search" id="lbt-search" name="s" value="' . esc_attr( $search ) . '" placeholder="' . esc_attr__( 'Search…', 'liberonda-translate' ) . '" /> <button class="button">' . esc_html__( 'Filter', 'liberonda-translate' ) . '</button></form>';
 
 		if ( ! empty( $found['notice'] ) ) {
 			echo '<div class="notice notice-warning inline"><p>' . esc_html( $found['notice'] ) . '</p></div>';
@@ -755,25 +754,25 @@ class Admin {
 
 		$machine = '' !== Plugin::get( 'machine' )->provider();
 		if ( $machine ) {
-			echo '<div id="opentranslate-app" class="ot-bulk"></div>';
+			echo '<div id="lbt-app" class="lbt-bulk"></div>';
 		} elseif ( current_user_can( 'manage_options' ) ) {
 			echo '<p class="description">' . wp_kses(
 				sprintf(
 					/* translators: %s: settings link. */
-					__( 'Want a first draft made for you? Choose an <a href="%s">automatic translation service</a>.', 'opentranslate' ),
-					esc_url( admin_url( 'admin.php?page=opentranslate-settings' ) )
+					__( 'Want a first draft made for you? Choose an <a href="%s">automatic translation service</a>.', 'liberonda-translate' ),
+					esc_url( admin_url( 'admin.php?page=liberonda-translate-settings' ) )
 				),
 				array( 'a' => array( 'href' => true ) )
 			) . '</p>';
 		}
 
-		echo '<table class="wp-list-table widefat striped ot-table"><thead><tr>';
+		echo '<table class="wp-list-table widefat striped lbt-table"><thead><tr>';
 		if ( $machine ) {
-			echo '<td class="check-column"><input type="checkbox" id="ot-all" aria-label="' . esc_attr__( 'Select all', 'opentranslate' ) . '" /></td>';
+			echo '<td class="check-column"><input type="checkbox" id="lbt-all" aria-label="' . esc_attr__( 'Select all', 'liberonda-translate' ) . '" /></td>';
 		}
-		echo '<th scope="col">' . esc_html__( 'Title', 'opentranslate' ) . '</th>';
+		echo '<th scope="col">' . esc_html__( 'Title', 'liberonda-translate' ) . '</th>';
 		foreach ( $languages as $code => $language ) {
-			echo '<th scope="col" data-lang="' . esc_attr( $code ) . '">' . esc_html( $language['name'] ) . ( $language['live'] ? '' : ' <small>(' . esc_html__( 'hidden', 'opentranslate' ) . ')</small>' ) . '</th>';
+			echo '<th scope="col" data-lang="' . esc_attr( $code ) . '">' . esc_html( $language['name'] ) . ( $language['live'] ? '' : ' <small>(' . esc_html__( 'hidden', 'liberonda-translate' ) . ')</small>' ) . '</th>';
 		}
 		echo '</tr></thead><tbody>';
 		if ( ! $is_source ) {
@@ -789,13 +788,13 @@ class Admin {
 			} else {
 				$edit = 'term' === $object_type ? ( current_user_can( 'edit_term', $id ) ? get_edit_term_link( $id ) : '' ) : get_edit_post_link( $id );
 			}
-			$title = '' === trim( $item->title ) ? __( '(no title)', 'opentranslate' ) : $item->title;
+			$title = '' === trim( $item->title ) ? __( '(no title)', 'liberonda-translate' ) : $item->title;
 			echo '<tr data-id="' . esc_attr( $id ) . '" data-type="' . esc_attr( $object_type ) . '">';
 			if ( $machine ) {
 				/* translators: %s: title. */
-				echo '<th class="check-column" scope="row"><input type="checkbox" class="ot-pick" value="' . esc_attr( $id ) . '" aria-label="' . esc_attr( sprintf( __( 'Select %s', 'opentranslate' ), $title ) ) . '" /></th>';
+				echo '<th class="check-column" scope="row"><input type="checkbox" class="lbt-pick" value="' . esc_attr( $id ) . '" aria-label="' . esc_attr( sprintf( __( 'Select %s', 'liberonda-translate' ), $title ) ) . '" /></th>';
 			}
-			echo '<td class="ot-title">' . ( $edit ? '<a href="' . esc_url( $edit ) . '"><strong>' . esc_html( $title ) . '</strong></a>' : '<strong>' . esc_html( $title ) . '</strong>' );
+			echo '<td class="lbt-title">' . ( $edit ? '<a href="' . esc_url( $edit ) . '"><strong>' . esc_html( $title ) . '</strong></a>' : '<strong>' . esc_html( $title ) . '</strong>' );
 			if ( 'post' === $object_type && 'publish' !== $item->status ) {
 				$status = get_post_status_object( $item->status );
 				echo ' <span class="post-state">' . esc_html( $status ? $status->label : $item->status ) . '</span>';
@@ -809,7 +808,7 @@ class Admin {
 			echo '</tr>';
 		}
 		if ( ! $found['items'] ) {
-			echo '<tr><td colspan="' . esc_attr( count( $languages ) + 2 ) . '">' . esc_html( $todo ? __( 'Nothing left to do here.', 'opentranslate' ) : __( 'Nothing found.', 'opentranslate' ) ) . '</td></tr>';
+			echo '<tr><td colspan="' . esc_attr( count( $languages ) + 2 ) . '">' . esc_html( $todo ? __( 'Nothing left to do here.', 'liberonda-translate' ) : __( 'Nothing found.', 'liberonda-translate' ) ) . '</td></tr>';
 		}
 		echo '</tbody></table>';
 		$links = paginate_links(
@@ -865,13 +864,13 @@ class Admin {
 	 * @param string  $label     Label of the content type.
 	 */
 	private function print_cards( array $languages, array $progress, $label ) {
-		echo '<div class="ot-cards">';
+		echo '<div class="lbt-cards">';
 		foreach ( $languages as $code => $language ) {
 			$done  = $progress[ $code ]['done'];
 			$total = $progress[ $code ]['total'];
-			echo '<div class="ot-card"><strong>' . ( $language['flag'] ? '<img src="' . esc_url( OPENTRANSLATE_URL . 'assets/svg/' . $language['flag'] . '.svg' ) . '" alt="" /> ' : '' ) . esc_html( $language['name'] ) . '</strong>';
+			echo '<div class="lbt-card"><strong>' . ( $language['flag'] ? '<img src="' . esc_url( LIBERONDA_TRANSLATE_URL . 'assets/svg/' . $language['flag'] . '.svg' ) . '" alt="" /> ' : '' ) . esc_html( $language['name'] ) . '</strong>';
 			/* translators: 1: number of translated items, 2: total, 3: content type, for example "Pages". */
-			echo '<span>' . esc_html( sprintf( __( '%1$d of %2$d complete (%3$s)', 'opentranslate' ), $done, $total, $label ) ) . '</span>';
+			echo '<span>' . esc_html( sprintf( __( '%1$d of %2$d complete (%3$s)', 'liberonda-translate' ), $done, $total, $label ) ) . '</span>';
 			echo '<progress max="' . esc_attr( max( 1, $total ) ) . '" value="' . esc_attr( $done ) . '" aria-label="' . esc_attr( $language['name'] ) . '"></progress></div>';
 		}
 		echo '</div>';
@@ -909,7 +908,7 @@ class Admin {
 			'items'  => $items,
 			'total'  => $found['total'],
 			/* translators: %d: number of items. */
-			'notice' => $found['partial'] ? sprintf( __( 'Only the first %d items were checked. Use the search to find the others.', 'opentranslate' ), Sources::LIMIT ) : '',
+			'notice' => $found['partial'] ? sprintf( __( 'Only the first %d items were checked. Use the search to find the others.', 'liberonda-translate' ), Sources::LIMIT ) : '',
 		);
 	}
 

@@ -2,10 +2,10 @@
 /**
  * Service container and boot sequence.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -41,7 +41,7 @@ final class Plugin {
 		$reset = static function () {
 			self::$settings = null;
 		};
-		foreach ( array( 'add_option_opentranslate_settings', 'update_option_opentranslate_settings', 'delete_option_opentranslate_settings', 'switch_blog' ) as $hook ) {
+		foreach ( array( 'add_option_liberonda_translate_settings', 'update_option_liberonda_translate_settings', 'delete_option_liberonda_translate_settings', 'switch_blog' ) as $hook ) {
 			add_action( $hook, $reset, 0 );
 		}
 
@@ -63,7 +63,6 @@ final class Plugin {
 			'rest'      => Rest_Api::class,
 			'abilities' => Abilities::class,
 			'compat'    => Compat::class,
-			'migration' => Migration::class,
 		);
 		if ( is_admin() ) {
 			$classes['admin'] = Admin::class;
@@ -77,13 +76,13 @@ final class Plugin {
 			}
 		}
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'opentranslate', Cli::class );
+			\WP_CLI::add_command( 'liberonda-translate', Cli::class );
 		}
 
 		/**
-		 * Fires when every OpenTranslate module is ready.
+		 * Fires when every Liberonda Translate module is ready.
 		 */
-		do_action( 'opentranslate_loaded' );
+		do_action( 'liberonda_translate_loaded' );
 	}
 
 	/**
@@ -122,7 +121,7 @@ final class Plugin {
 	 */
 	public static function setting( $key ) {
 		if ( null === self::$settings ) {
-			self::$settings = wp_parse_args( (array) get_option( 'opentranslate_settings', array() ), self::defaults() );
+			self::$settings = wp_parse_args( (array) get_option( 'liberonda_translate_settings', array() ), self::defaults() );
 		}
 		return self::$settings[ $key ] ?? null;
 	}
@@ -168,7 +167,7 @@ final class Plugin {
 		 *
 		 * @param string[] $types Post type names.
 		 */
-		return array_values( (array) apply_filters( 'opentranslate_post_types', $types ) );
+		return array_values( (array) apply_filters( 'liberonda_translate_post_types', $types ) );
 	}
 
 	/**
@@ -191,7 +190,7 @@ final class Plugin {
 		 *
 		 * @param string[] $list Taxonomy names.
 		 */
-		return array_values( (array) apply_filters( 'opentranslate_taxonomies', $list ) );
+		return array_values( (array) apply_filters( 'liberonda_translate_taxonomies', $list ) );
 	}
 
 	/**
@@ -210,7 +209,7 @@ final class Plugin {
 			if ( ! $term instanceof \WP_Term || ! in_array( $term->taxonomy, self::taxonomies(), true ) ) {
 				return false;
 			}
-			return current_user_can( 'edit_term', $id ) || current_user_can( 'opentranslate_translate' );
+			return current_user_can( 'edit_term', $id ) || current_user_can( 'liberonda_translate_translate' );
 		}
 		$post = get_post( $id );
 		if ( ! $post || ! in_array( $post->post_type, self::post_types(), true ) ) {
@@ -220,7 +219,7 @@ final class Plugin {
 			return true;
 		}
 		// Translators work on public content without being able to edit the original.
-		return current_user_can( 'opentranslate_translate' ) && 'publish' === $post->post_status && '' === $post->post_password;
+		return current_user_can( 'liberonda_translate_translate' ) && 'publish' === $post->post_status && '' === $post->post_password;
 	}
 
 	/**
@@ -232,6 +231,6 @@ final class Plugin {
 	 * @return bool
 	 */
 	public static function can_publish( $type, $id ) {
-		return current_user_can( 'opentranslate_translate' ) || current_user_can( 'post' === $type ? 'publish_post' : 'edit_term', $id );
+		return current_user_can( 'liberonda_translate_translate' ) || current_user_can( 'post' === $type ? 'publish_post' : 'edit_term', $id );
 	}
 }

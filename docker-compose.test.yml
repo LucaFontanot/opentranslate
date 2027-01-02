@@ -1,6 +1,6 @@
 # Isolated environment for development and tests: http://localhost:8130 (admin / admin).
 # Start with bin/test-env.sh. It never touches docker-compose.yml or its data.
-name: opentranslate-test
+name: liberonda-translate-test
 services:
   db:
     image: mariadb:10.11
@@ -10,7 +10,7 @@ services:
   wordpress:
     image: wordpress:${WP_TAG:-latest}
     depends_on: { db: { condition: service_healthy } }
-    ports: ["127.0.0.1:${OT_PORT:-8130}:80"]
+    ports: ["127.0.0.1:${LIBERONDA_TRANSLATE_PORT:-8130}:80"]
     environment: &env
       WORDPRESS_DB_HOST: db
       WORDPRESS_DB_USER: root
@@ -20,11 +20,11 @@ services:
       WORDPRESS_CONFIG_EXTRA: "define('WP_DEBUG_LOG',true);define('WP_DEBUG_DISPLAY',false);define('WP_ENVIRONMENT_TYPE','local');define('DISABLE_WP_CRON',true);"
     volumes: &volumes
       - wp:/var/www/html
-      - ./opentranslate.php:/var/www/html/wp-content/plugins/opentranslate/opentranslate.php:ro
-      - ./uninstall.php:/var/www/html/wp-content/plugins/opentranslate/uninstall.php:ro
-      - ./includes:/var/www/html/wp-content/plugins/opentranslate/includes:ro
-      - ./assets:/var/www/html/wp-content/plugins/opentranslate/assets:ro
-      - ./tests:/var/www/html/wp-content/plugins/opentranslate/tests:ro
+      - ./liberonda-translate.php:/var/www/html/wp-content/plugins/liberonda-translate/liberonda-translate.php:ro
+      - ./uninstall.php:/var/www/html/wp-content/plugins/liberonda-translate/uninstall.php:ro
+      - ./includes:/var/www/html/wp-content/plugins/liberonda-translate/includes:ro
+      - ./assets:/var/www/html/wp-content/plugins/liberonda-translate/assets:ro
+      - ./tests:/var/www/html/wp-content/plugins/liberonda-translate/tests:ro
   cli:
     image: wordpress:cli
     user: "33:33"

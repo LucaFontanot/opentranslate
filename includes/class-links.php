@@ -2,10 +2,10 @@
 /**
  * Translated permalinks.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -152,7 +152,7 @@ class Links {
 	public function filter_embed( $defaults, $url = '' ) {
 		$parts = Plugin::languages()->is_default() ? null : wp_parse_url( (string) $url );
 		if ( ! empty( $parts['host'] ) && Plugin::get( 'urls' )->is_own_host( $parts['host'] . ( isset( $parts['port'] ) ? ':' . $parts['port'] : '' ) ) ) {
-			$defaults['opentranslate'] = Plugin::languages()->current();
+			$defaults['liberonda_translate'] = Plugin::languages()->current();
 		}
 		return $defaults;
 	}

@@ -2,10 +2,10 @@
 /**
  * WP-CLI commands.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -129,9 +129,9 @@ class Cli {
 				continue;
 			}
 			++$failed;
-			$in_row += in_array( $error->get_error_code(), array( 'opentranslate_missing', 'opentranslate_by_hand' ), true ) ? 0 : 1;
+			$in_row += in_array( $error->get_error_code(), array( 'liberonda_translate_missing', 'liberonda_translate_by_hand' ), true ) ? 0 : 1;
 			\WP_CLI::warning( "Post $id: " . ( is_wp_error( $result ) ? '' : 'only a part was translated. ' ) . $error->get_error_message() );
-			if ( 'opentranslate_provider' === $error->get_error_code() || $in_row >= 3 ) {
+			if ( 'liberonda_translate_provider' === $error->get_error_code() || $in_row >= 3 ) {
 				\WP_CLI::error( "Stopped after $done posts. Run the command again to continue: finished work is kept." );
 			}
 		}
@@ -174,7 +174,7 @@ class Cli {
 	 * ## OPTIONS
 	 *
 	 * [<source>]
-	 * : legacy, polylang, wpml or translatepress. Without it, available sources are listed.
+	 * : polylang, wpml or translatepress. Without it, available sources are listed.
 	 *
 	 * [--dry-run]
 	 * : Count without writing.

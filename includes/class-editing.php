@@ -2,10 +2,10 @@
 /**
  * Editing a post in a language with the normal WordPress editor.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -54,7 +54,7 @@ class Editing {
 	 * Registers hooks.
 	 */
 	public function hooks() {
-		add_filter( 'opentranslate_served_version', array( $this, 'serve_preview' ), 10, 4 );
+		add_filter( 'liberonda_translate_served_version', array( $this, 'serve_preview' ), 10, 4 );
 		add_action( 'init', array( $this, 'start' ), 99 );
 	}
 
@@ -66,7 +66,7 @@ class Editing {
 	 * it: it must never fall through and overwrite the original.
 	 */
 	public function start() {
-		$header = ! empty( $_SERVER['HTTP_X_OPENTRANSLATE'] );
+		$header = ! empty( $_SERVER['HTTP_X_LIBERONDA_TRANSLATE'] );
 		if ( $header ) {
 			add_filter( 'rest_pre_dispatch', array( $this, 'check_request' ), 1 );
 		} else {
@@ -78,7 +78,7 @@ class Editing {
 		if ( ! $header ) {
 			$this->allowed = $this->is_allowed();
 			if ( ! $this->allowed ) {
-				wp_die( esc_html__( 'You are not allowed to translate this content into this language.', 'opentranslate' ), 403 );
+				wp_die( esc_html__( 'You are not allowed to translate this content into this language.', 'liberonda-translate' ), 403 );
 			}
 		}
 		$this->listen();
@@ -99,7 +99,7 @@ class Editing {
 		add_filter(
 			'redirect_post_location',
 			function ( $url ) {
-				return add_query_arg( 'ot_lang', $this->context['lang'], $url );
+				return add_query_arg( 'liberonda_translate_lang', $this->context['lang'], $url );
 			}
 		);
 	}
@@ -143,16 +143,16 @@ class Editing {
 		$lang   = '';
 		$draft  = false;
 		$source = '';
-		if ( ! empty( $_SERVER['HTTP_X_OPENTRANSLATE'] ) ) {
-			list( $lang, $id, $status, $source ) = array_pad( explode( ':', (string) wp_unslash( $_SERVER['HTTP_X_OPENTRANSLATE'] ) ), 4, '' );
+		if ( ! empty( $_SERVER['HTTP_X_LIBERONDA_TRANSLATE'] ) ) {
+			list( $lang, $id, $status, $source ) = array_pad( explode( ':', (string) wp_unslash( $_SERVER['HTTP_X_LIBERONDA_TRANSLATE'] ) ), 4, '' );
 			$draft                               = 'draft' === $status;
-		} elseif ( is_admin() && ! empty( $_REQUEST['ot_lang'] ) && 'post.php' === ( $GLOBALS['pagenow'] ?? '' ) ) {
-			$lang   = (string) wp_unslash( $_REQUEST['ot_lang'] );
+		} elseif ( is_admin() && ! empty( $_REQUEST['liberonda_translate_lang'] ) && 'post.php' === ( $GLOBALS['pagenow'] ?? '' ) ) {
+			$lang   = (string) wp_unslash( $_REQUEST['liberonda_translate_lang'] );
 			$id     = $_POST['post_ID'] ?? $_GET['post'] ?? 0;
-			$source = is_string( $_POST['ot_source'] ?? '' ) ? $_POST['ot_source'] ?? '' : '';
-		} elseif ( wp_doing_ajax() && ! empty( $_SERVER['HTTP_REFERER'] ) && false !== strpos( (string) $_SERVER['HTTP_REFERER'], 'ot_lang=' ) ) {
+			$source = is_string( $_POST['liberonda_translate_source'] ?? '' ) ? $_POST['liberonda_translate_source'] ?? '' : '';
+		} elseif ( wp_doing_ajax() && ! empty( $_SERVER['HTTP_REFERER'] ) && false !== strpos( (string) $_SERVER['HTTP_REFERER'], 'liberonda_translate_lang=' ) ) {
 			wp_parse_str( (string) wp_parse_url( (string) wp_unslash( $_SERVER['HTTP_REFERER'] ), PHP_URL_QUERY ), $query );
-			$lang = is_string( $query['ot_lang'] ?? '' ) ? $query['ot_lang'] : '';
+			$lang = is_string( $query['liberonda_translate_lang'] ?? '' ) ? $query['liberonda_translate_lang'] : '';
 			$id   = $query['post'] ?? 0;
 		}
 		// phpcs:enable
@@ -191,7 +191,7 @@ class Editing {
 	public function check_request( $result ) {
 		$this->allowed = $this->context() && $this->is_allowed();
 		if ( ! $this->allowed ) {
-			return new \WP_Error( 'opentranslate_forbidden', __( 'You are not allowed to translate this content into this language.', 'opentranslate' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'liberonda_translate_forbidden', __( 'You are not allowed to translate this content into this language.', 'liberonda-translate' ), array( 'status' => 403 ) );
 		}
 		return $result;
 	}
@@ -241,11 +241,11 @@ class Editing {
 			return $result;
 		}
 		if ( $is_unknown ) {
-			return new \WP_Error( 'opentranslate_language', __( 'This language does not exist on this site. Nothing was changed.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_language', __( 'This language does not exist on this site. Nothing was changed.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		if ( ! $id || 'DELETE' === $request->get_method() ) {
 			// A form on a translated page can create content. Only a language asked for by name is a mistake.
-			return '' === $named ? $result : new \WP_Error( 'opentranslate_not_for_language', __( 'This request would change the original, not the translation. Nothing was changed. Use the opentranslate/v1 routes for translations, or leave out "lang" to work on the original.', 'opentranslate' ), array( 'status' => 400 ) );
+			return '' === $named ? $result : new \WP_Error( 'liberonda_translate_not_for_language', __( 'This request would change the original, not the translation. Nothing was changed. Use the liberonda-translate/v1 routes for translations, or leave out "lang" to work on the original.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		$this->context = array(
 			'id'     => $id,
@@ -260,7 +260,7 @@ class Editing {
 			return $result;
 		}
 		$this->context = false;
-		return $is_write ? new \WP_Error( 'opentranslate_forbidden', __( 'You are not allowed to translate this content into this language.', 'opentranslate' ), array( 'status' => rest_authorization_required_code() ) ) : $result;
+		return $is_write ? new \WP_Error( 'liberonda_translate_forbidden', __( 'You are not allowed to translate this content into this language.', 'liberonda-translate' ), array( 'status' => rest_authorization_required_code() ) ) : $result;
 	}
 
 	/**
@@ -337,7 +337,7 @@ class Editing {
 		}
 		$urls = Plugin::get( 'urls' );
 		if ( isset( $data['link'] ) ) {
-			$data['link'] = 'publish' === $post->post_status ? opentranslate_get_permalink( $post->ID, $lang ) : $urls->convert( $data['link'], $lang );
+			$data['link'] = 'publish' === $post->post_status ? liberonda_translate_get_permalink( $post->ID, $lang ) : $urls->convert( $data['link'], $lang );
 		}
 		if ( isset( $data['permalink_template'] ) ) {
 			$data['permalink_template'] = $urls->convert( $data['permalink_template'], $lang );
@@ -374,7 +374,7 @@ class Editing {
 				unset( $prepared->post_status );
 			}
 			if ( isset( $prepared->post_content ) && Linked::has_builder( 'post', $prepared->ID ) ) {
-				return new \WP_Error( 'opentranslate_builder', __( 'This page is made with a page builder. Translate it sentence by sentence.', 'opentranslate' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'liberonda_translate_builder', __( 'This page is made with a page builder. Translate it sentence by sentence.', 'liberonda-translate' ), array( 'status' => 400 ) );
 			}
 		}
 		return $prepared;
@@ -396,7 +396,7 @@ class Editing {
 		if ( ! $original ) {
 			return $data;
 		}
-		if ( null === $this->sent && ! isset( $_POST['ot_lang'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- Verified by core before saving.
+		if ( null === $this->sent && ! isset( $_POST['liberonda_translate_lang'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- Verified by core before saving.
 			// A save started by other code: keep the original text, nothing to store.
 			return $this->restore( $data, $original );
 		}
@@ -407,7 +407,7 @@ class Editing {
 				'title'   => isset( $_POST['post_title'] ), // phpcs:ignore WordPress.Security.NonceVerification
 				'content' => isset( $_POST['content'] ), // phpcs:ignore WordPress.Security.NonceVerification
 				'excerpt' => isset( $_POST['excerpt'] ), // phpcs:ignore WordPress.Security.NonceVerification
-				'slug'    => isset( $_POST['ot_slug'] ) ? sanitize_title( wp_unslash( $_POST['ot_slug'] ) ) : null, // phpcs:ignore WordPress.Security.NonceVerification
+				'slug'    => isset( $_POST['liberonda_translate_slug'] ) ? sanitize_title( wp_unslash( $_POST['liberonda_translate_slug'] ) ) : null, // phpcs:ignore WordPress.Security.NonceVerification
 			);
 		}
 		$this->sent = null;
@@ -462,7 +462,7 @@ class Editing {
 	 * @return string
 	 */
 	private function autosave_key() {
-		return 'opentranslate_auto_' . $this->context['id'] . '_' . $this->context['lang'] . '_' . get_current_user_id();
+		return 'liberonda_translate_auto_' . $this->context['id'] . '_' . $this->context['lang'] . '_' . get_current_user_id();
 	}
 
 	/**
@@ -525,7 +525,7 @@ class Editing {
 		return add_query_arg(
 			array(
 				'preview'    => 'true',
-				'ot_preview' => '1',
+				'liberonda_translate_preview' => '1',
 			),
 			Plugin::languages()->in(
 				$this->context['lang'],
@@ -596,8 +596,8 @@ class Editing {
 			return $version;
 		}
 		$draft = Plugin::versions()->get( $type, $id, $lang );
-		if ( ! empty( $_GET['ot_preview'] ) ) {
-			$auto = get_transient( 'opentranslate_auto_' . (int) $id . '_' . $lang . '_' . get_current_user_id() );
+		if ( ! empty( $_GET['liberonda_translate_preview'] ) ) {
+			$auto = get_transient( 'liberonda_translate_auto_' . (int) $id . '_' . $lang . '_' . get_current_user_id() );
 			if ( is_array( $auto ) ) {
 				$draft = (object) array_merge(
 					$draft ? (array) $draft : array(
@@ -634,7 +634,7 @@ class Editing {
 	public function print_field() {
 		if ( $this->context ) {
 			$source = Linked::source( 'post', $this->context['id'] );
-			printf( '<input type="hidden" name="ot_lang" value="%s" /><input type="hidden" name="ot_source" value="%s" />', esc_attr( $this->context['lang'] ), esc_attr( $source ? Linked::hash( $source ) : '' ) );
+			printf( '<input type="hidden" name="liberonda_translate_lang" value="%s" /><input type="hidden" name="liberonda_translate_source" value="%s" />', esc_attr( $this->context['lang'] ), esc_attr( $source ? Linked::hash( $source ) : '' ) );
 		}
 	}
 

@@ -2,10 +2,10 @@
 /**
  * Versions whose structure follows the original.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -74,7 +74,7 @@ class Linked {
 		 * @param string $type   Object type.
 		 * @param int    $id     Object ID.
 		 */
-		return (array) apply_filters( 'opentranslate_source', $source, $type, $id );
+		return (array) apply_filters( 'liberonda_translate_source', $source, $type, $id );
 	}
 
 	/**
@@ -121,7 +121,7 @@ class Linked {
 	public function view( $type, $id, $lang ) {
 		$source = self::source( $type, $id );
 		if ( ! $source ) {
-			return new \WP_Error( 'opentranslate_missing', __( 'The original could not be found.', 'opentranslate' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'liberonda_translate_missing', __( 'The original could not be found.', 'liberonda-translate' ), array( 'status' => 404 ) );
 		}
 		$versions = Plugin::versions();
 		$version  = $versions->whole( $type, $id, $lang );
@@ -309,7 +309,7 @@ class Linked {
 	public function save( $type, $id, $lang, array $data ) {
 		$source = self::source( $type, $id );
 		if ( ! $source ) {
-			return new \WP_Error( 'opentranslate_missing', __( 'The original could not be found.', 'opentranslate' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'liberonda_translate_missing', __( 'The original could not be found.', 'liberonda-translate' ), array( 'status' => 404 ) );
 		}
 		$versions = Plugin::versions();
 		$version  = $versions->whole( $type, $id, $lang );
@@ -436,7 +436,7 @@ class Linked {
 	public function restore( $type, $id, $lang, array $copy ) {
 		$source = self::source( $type, $id );
 		if ( ! $source ) {
-			return new \WP_Error( 'opentranslate_missing', __( 'The original could not be found.', 'opentranslate' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'liberonda_translate_missing', __( 'The original could not be found.', 'liberonda-translate' ), array( 'status' => 404 ) );
 		}
 		$fields = array_intersect_key( $copy, array_flip( array( 'title', 'content', 'excerpt', 'mode', 'segments', 'status' ) ) );
 		// Copies do not hold the custom fields, so what is known about those stays as it is now.

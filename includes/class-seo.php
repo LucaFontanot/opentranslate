@@ -2,10 +2,10 @@
 /**
  * Search engine signals.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -49,7 +49,7 @@ class Seo {
 		 *
 		 * @param string[] $list URLs by language code.
 		 */
-		return (array) apply_filters( 'opentranslate_alternates', $list );
+		return (array) apply_filters( 'liberonda_translate_alternates', $list );
 	}
 
 	/**
@@ -108,7 +108,7 @@ class Seo {
 	 * @return array
 	 */
 	public function mark_sitemap( $args ) {
-		$args['opentranslate_sitemap'] = true;
+		$args['liberonda_translate_sitemap'] = true;
 		return $args;
 	}
 
@@ -123,7 +123,7 @@ class Seo {
 	public function filter_sitemap( $where, $query ) {
 		global $wpdb;
 		$languages = Plugin::languages();
-		if ( ! $query->get( 'opentranslate_sitemap' ) || $languages->is_default() ) {
+		if ( ! $query->get( 'liberonda_translate_sitemap' ) || $languages->is_default() ) {
 			return $where;
 		}
 		return $where . $wpdb->prepare( " AND EXISTS ( SELECT 1 FROM %i ots WHERE ots.object_type = 'post' AND ots.object_id = {$wpdb->posts}.ID AND ots.lang = %s AND ots.status = 'publish' )", Install::table( 'versions' ), $languages->current() ); // phpcs:ignore WordPress.DB

@@ -2,10 +2,10 @@
 /**
  * Content of other plugins.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -59,9 +59,9 @@ class Sources {
 				/**
 				 * Fires once, when the sources are needed. Call API::register_source() here.
 				 */
-				do_action( 'opentranslate_register_sources' );
+				do_action( 'liberonda_translate_register_sources' );
 			} catch ( \Throwable $e ) {
-				$this->report( 'opentranslate_register_sources', '', $e->getMessage() );
+				$this->report( 'liberonda_translate_register_sources', '', $e->getMessage() );
 			}
 			$this->state = 'done';
 		}
@@ -77,7 +77,7 @@ class Sources {
 	 */
 	public function register( $key, array $args ) {
 		if ( 'asking' !== $this->state ) {
-			return 'Sources are registered in the action opentranslate_register_sources.';
+			return 'Sources are registered in the action liberonda_translate_register_sources.';
 		}
 		if ( ! is_string( $key ) || ! preg_match( '/^[a-z0-9_-]{1,20}$/D', $key ) || in_array( $key, array( 'post', 'term' ), true ) ) {
 			return 'The key of a source has 1 to 20 characters among a-z, 0-9, _ and -, and is not "post" or "term".';
@@ -160,7 +160,7 @@ class Sources {
 		$this->report( $key, $name, $reason );
 		$label = $this->list[ $key ]['label'] ?? $key;
 		/* translators: %s: kind of content of another plugin, for example "Forms". */
-		return new \WP_Error( 'opentranslate_source', sprintf( __( 'The plugin that manages this content did not answer correctly: %s', 'opentranslate' ), $label ), array( 'status' => 500 ) );
+		return new \WP_Error( 'liberonda_translate_source', sprintf( __( 'The plugin that manages this content did not answer correctly: %s', 'liberonda-translate' ), $label ), array( 'status' => 500 ) );
 	}
 
 	/**
@@ -180,7 +180,7 @@ class Sources {
 	 * @return \WP_Error
 	 */
 	private static function missing() {
-		return new \WP_Error( 'opentranslate_missing', __( 'The original could not be found.', 'opentranslate' ), array( 'status' => 404 ) );
+		return new \WP_Error( 'liberonda_translate_missing', __( 'The original could not be found.', 'liberonda-translate' ), array( 'status' => 404 ) );
 	}
 
 	/**
@@ -598,9 +598,9 @@ class Sources {
 		foreach ( $targets as $path => $target ) {
 			if ( $emptied[ $path ] ) {
 				// Not a wish to remove the translation.
-				$refused[ $path ] = __( 'Nothing is left of it without the tags that this text cannot have.', 'opentranslate' );
+				$refused[ $path ] = __( 'Nothing is left of it without the tags that this text cannot have.', 'liberonda-translate' );
 			} elseif ( $texts[ $path ]['html'] && self::loads_more( $texts[ $path ]['text'], $target ) ) {
-				$refused[ $path ] = __( 'It adds an image or other content that is loaded from an address, which the original does not have.', 'opentranslate' );
+				$refused[ $path ] = __( 'It adds an image or other content that is loaded from an address, which the original does not have.', 'liberonda-translate' );
 			}
 		}
 		$targets = array_diff_key( $targets, $refused );
@@ -733,7 +733,7 @@ class Sources {
 		}
 		$from = $this->language( $key, $id );
 		if ( '' === $from ) {
-			return new \WP_Error( 'opentranslate_language', __( 'This content is written in a language that the site does not have.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_language', __( 'This content is written in a language that the site does not have.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		$left  = array();
 		$texts = array();
@@ -787,11 +787,11 @@ class Sources {
 			}
 			$held = count( array_filter( array_column( $view['rows'], 'suggestion' ), 'strlen' ) );
 			if ( $by_hand ) {
-				$warning = trim( __( 'Some sentences have to be translated by hand: their known translation lacks tags or placeholders of the original.', 'opentranslate' ) . ' ' . $warning );
+				$warning = trim( __( 'Some sentences have to be translated by hand: their known translation lacks tags or placeholders of the original.', 'liberonda-translate' ) . ' ' . $warning );
 			}
 			return $view + array(
 				'held'    => $held,
-				'warning' => $held ? __( 'Nothing was changed, because visitors would see it at once. The automatic texts wait there as suggestions, sentence by sentence.', 'opentranslate' ) . ( $warning ? ' ' . $warning : '' ) : $warning,
+				'warning' => $held ? __( 'Nothing was changed, because visitors would see it at once. The automatic texts wait there as suggestions, sentence by sentence.', 'liberonda-translate' ) . ( $warning ? ' ' . $warning : '' ) : $warning,
 			);
 		}
 		$saved = $this->save( $key, $id, $lang, $rows );
@@ -802,7 +802,7 @@ class Sources {
 			$count   = count( $saved['refused'] );
 			$warning = trim(
 				/* translators: %d: number of sentences. */
-				sprintf( _n( '%d sentence was not saved:', '%d sentences were not saved:', $count, 'opentranslate' ), $count ) . ' ' . implode( ' ', array_unique( $saved['refused'] ) ) . ' ' . $warning
+				sprintf( _n( '%d sentence was not saved:', '%d sentences were not saved:', $count, 'liberonda-translate' ), $count ) . ' ' . implode( ' ', array_unique( $saved['refused'] ) ) . ' ' . $warning
 			);
 		}
 		return $saved + array( 'warning' => $warning );

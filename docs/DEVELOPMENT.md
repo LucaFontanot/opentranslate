@@ -1,4 +1,4 @@
-# Working on OpenTranslate
+# Working on Liberonda Translate
 
 There is no build step for the JavaScript and CSS, and no Composer package is needed at run time.
 
@@ -16,20 +16,20 @@ This starts WordPress at <http://localhost:8130>, installs it on the first run a
 docker compose -f docker-compose.test.yml down -v   # delete it
 ```
 
-Useful variables: `OT_PORT` (port), `WP_TAG` (tag of the `wordpress` image, for example `6.5`) and `COMPOSE_PROJECT_NAME`, to run several sites side by side.
+Useful variables: `LIBERONDA_TRANSLATE_PORT` (port), `WP_TAG` (tag of the `wordpress` image, for example `6.5`) and `COMPOSE_PROJECT_NAME`, to run several sites side by side.
 
 ## Checks
 
 ```bash
 # Tests. They create and delete content, and refuse to run outside a local environment.
-docker compose -f docker-compose.test.yml exec -T cli wp eval-file wp-content/plugins/opentranslate/tests/run.php
+docker compose -f docker-compose.test.yml exec -T cli wp eval-file wp-content/plugins/liberonda-translate/tests/run.php
 # One case, a file of tests/cases
-docker compose -f docker-compose.test.yml exec -T cli wp eval-file wp-content/plugins/opentranslate/tests/run.php editing
+docker compose -f docker-compose.test.yml exec -T cli wp eval-file wp-content/plugins/liberonda-translate/tests/run.php editing
 
 # Coding standards
 composer install && composer lint
 
-# Package: dist/opentranslate.zip
+# Package: dist/liberonda-translate.zip
 bin/build.sh
 ```
 
@@ -37,14 +37,14 @@ The cases for other plugins are skipped until that plugin is active on the test 
 
 ## Releases
 
-1. Write the new version in the header of `opentranslate.php`, in `OPENTRANSLATE_VERSION` and in `Stable tag`, and add its entry to the changelog in `readme.txt`.
+1. Write the new version in the header of `liberonda-translate.php`, in `LIBERONDA_TRANSLATE_VERSION` and in `Stable tag`, and add its entry to the changelog in `readme.txt`.
 2. Merge into `master`, then push the tag:
 
 ```bash
 git tag v1.2.3 && git push origin v1.2.3
 ```
 
-`.github/workflows/release.yml` runs every check, publishes a GitHub release with `opentranslate.zip` and the changelog entry, and sends that same package to WordPress.org. Sites then receive the update from WordPress.org: its [rules](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/) do not allow a listed plugin to update itself from another server.
+`.github/workflows/release.yml` runs every check, publishes a GitHub release with `liberonda-translate.zip` and the changelog entry, and sends that same package to WordPress.org. Sites then receive the update from WordPress.org: its [rules](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/) do not allow a listed plugin to update itself from another server.
 
 The last step is off until the plugin is approved there. To turn it on, create the environment `wordpress-org` in the settings of the repository, limit it to tags `v*`, add the secrets `SVN_USERNAME` and `SVN_PASSWORD` to it, and set the repository variable `WORDPRESS_ORG_DEPLOY` to `true`.
 

@@ -2,10 +2,10 @@
 /**
  * Tools for AI assistants and automations, through the Abilities API of WordPress 6.9.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Abilities {
 
-	const CATEGORY = 'opentranslate';
+	const CATEGORY = 'liberonda-translate';
 
 	/**
 	 * Registers hooks.
@@ -36,8 +36,8 @@ class Abilities {
 		wp_register_ability_category(
 			self::CATEGORY,
 			array(
-				'label'       => __( 'Translations', 'opentranslate' ),
-				'description' => __( 'Read and write the languages of a page.', 'opentranslate' ),
+				'label'       => __( 'Translations', 'liberonda-translate' ),
+				'description' => __( 'Read and write the languages of a page.', 'liberonda-translate' ),
 			)
 		);
 	}
@@ -60,23 +60,23 @@ class Abilities {
 				'type'        => 'string',
 				'pattern'     => '^[a-z0-9_-]{1,20}$',
 				'default'     => 'post',
-				'description' => '"post" for posts, pages, products and any post type; "term" for categories, tags and any taxonomy. Content of other plugins, such as forms, has a type of its own: opentranslate/find-content returns it.',
+				'description' => '"post" for posts, pages, products and any post type; "term" for categories, tags and any taxonomy. Content of other plugins, such as forms, has a type of its own: liberonda-translate/find-content returns it.',
 			),
 		);
 		$language  = array(
 			'type'        => 'string',
-			'description' => 'Language code from opentranslate/list-languages, for example "it".',
+			'description' => 'Language code from liberonda-translate/list-languages, for example "it".',
 		);
 		$abilities = array(
 			'list-languages'     => array(
-				'label'       => __( 'List languages', 'opentranslate' ),
+				'label'       => __( 'List languages', 'liberonda-translate' ),
 				'description' => 'Lists the languages of this site. One of them is the default: originals are written in it, and every other language is a translation of the original. Call this first.',
 				'properties'  => array(),
 				'required'    => array(),
 				'readonly'    => true,
 			),
 			'find-content'       => array(
-				'label'       => __( 'Find content', 'opentranslate' ),
+				'label'       => __( 'Find content', 'liberonda-translate' ),
 				'description' => 'Finds posts, pages, products, terms or content of other plugins with the state of each translation: missing, pending (new or changed text to translate), draft or done. Give "todo" to list only what still needs work in one language. 30 results for each page.',
 				'properties'  => array(
 					'name'   => array(
@@ -99,15 +99,15 @@ class Abilities {
 				'readonly'    => true,
 			),
 			'get-content'        => array(
-				'label'       => __( 'Read content in a language', 'opentranslate' ),
+				'label'       => __( 'Read content in a language', 'liberonda-translate' ),
 				'description' => 'Reads one object in one language. In the default language it returns the original texts. In another it returns the translation, or null if there is none, and the list of sentences with source and target, where an empty target is not translated yet. Keep source_hash and send it back when saving.',
 				'properties'  => $object + array( 'language' => $language ),
 				'required'    => array( 'id', 'language' ),
 				'readonly'    => true,
 			),
 			'save-content'       => array(
-				'label'       => __( 'Write content in a language', 'opentranslate' ),
-				'description' => 'Changes one object in one language only. To change a page in all languages: save the original in the default language, then call this once for each other language with the sentences that opentranslate/get-content returns as not translated. For translations prefer "sentences": blocks, links and layout are kept. Send "content" only to give a language a different page. Keep inline HTML tags of the source in the target. A new translation is a draft until status is "publish". Left out fields do not change. Content of other plugins takes only "sentences" and "source_hash", has no draft, and its original is changed in its plugin.',
+				'label'       => __( 'Write content in a language', 'liberonda-translate' ),
+				'description' => 'Changes one object in one language only. To change a page in all languages: save the original in the default language, then call this once for each other language with the sentences that liberonda-translate/get-content returns as not translated. For translations prefer "sentences": blocks, links and layout are kept. Send "content" only to give a language a different page. Keep inline HTML tags of the source in the target. A new translation is a draft until status is "publish". Left out fields do not change. Content of other plugins takes only "sentences" and "source_hash", has no draft, and its original is changed in its plugin.',
 				'properties'  => $object + array(
 					'language'    => $language,
 					'title'       => $text,
@@ -120,7 +120,7 @@ class Abilities {
 						'items'       => array(
 							'type'                 => 'object',
 							'properties'           => array(
-								'key'    => array( 'description' => 'Key from opentranslate/get-content.' ) + $text,
+								'key'    => array( 'description' => 'Key from liberonda-translate/get-content.' ) + $text,
 								'source' => array( 'description' => 'Text of the original, when the key is not known.' ) + $text,
 								'target' => array( 'description' => 'Translation.' ) + $text,
 							),
@@ -138,15 +138,15 @@ class Abilities {
 						'enum'        => array( 'publish', 'draft' ),
 						'description' => 'Translations only. The original keeps its own status.',
 					),
-					'source_hash' => array( 'description' => 'From opentranslate/get-content. Nothing is saved if the original changed since.' ) + $text,
+					'source_hash' => array( 'description' => 'From liberonda-translate/get-content. Nothing is saved if the original changed since.' ) + $text,
 				),
 				'required'    => array( 'id', 'language' ),
 				'readonly'    => false,
 				'idempotent'  => true,
 			),
 			'machine-translate'  => array(
-				'label'       => __( 'Translate automatically', 'opentranslate' ),
-				'description' => 'Translates what is missing in one language with the service chosen by the site owner, which can cost money. Existing translations are never replaced. If you can translate, use opentranslate/save-content instead.',
+				'label'       => __( 'Translate automatically', 'liberonda-translate' ),
+				'description' => 'Translates what is missing in one language with the service chosen by the site owner, which can cost money. Existing translations are never replaced. If you can translate, use liberonda-translate/save-content instead.',
 				'properties'  => $object + array( 'language' => $language ),
 				'required'    => array( 'id', 'language' ),
 				'readonly'    => false,
@@ -155,7 +155,7 @@ class Abilities {
 				'permission'  => 'can_spend',
 			),
 			'delete-translation' => array(
-				'label'       => __( 'Delete a translation', 'opentranslate' ),
+				'label'       => __( 'Delete a translation', 'liberonda-translate' ),
 				'description' => 'Deletes one translation and its history for good. The original stays. To hide a translation, save it with status "draft" instead.',
 				'properties'  => $object + array( 'language' => $language ),
 				'required'    => array( 'id', 'language' ),
@@ -176,7 +176,7 @@ class Abilities {
 				$schema['default'] = array();
 			}
 			wp_register_ability(
-				'opentranslate/' . $name,
+				'liberonda-translate/' . $name,
 				array(
 					'label'               => $ability['label'],
 					'description'         => $ability['description'],
@@ -207,7 +207,7 @@ class Abilities {
 	 * @return bool
 	 */
 	public function can_list() {
-		return current_user_can( 'opentranslate_translate' ) || current_user_can( 'edit_posts' );
+		return current_user_can( 'liberonda_translate_translate' ) || current_user_can( 'edit_posts' );
 	}
 
 	/**
@@ -227,7 +227,7 @@ class Abilities {
 	 * @return bool
 	 */
 	public function can_spend( $input = null ) {
-		return current_user_can( 'opentranslate_translate' ) && $this->can_use( $input );
+		return current_user_can( 'liberonda_translate_translate' ) && $this->can_use( $input );
 	}
 
 	/**
@@ -266,11 +266,11 @@ class Abilities {
 				return $this->find_items( $name, $todo, (string) ( $input['search'] ?? '' ), max( 1, (int) ( $input['page'] ?? 1 ) ) );
 			}
 			if ( ! $sources->is_source( $name ) ) {
-				return new \WP_Error( 'opentranslate_invalid', 'This cannot be translated: ' . $name . '. Use one of: ' . implode( ', ', array_merge( Plugin::post_types(), Plugin::taxonomies(), array_keys( $sources->all() ) ) ) );
+				return new \WP_Error( 'liberonda_translate_invalid', 'This cannot be translated: ' . $name . '. Use one of: ' . implode( ', ', array_merge( Plugin::post_types(), Plugin::taxonomies(), array_keys( $sources->all() ) ) ) );
 			}
 		}
 		if ( '' !== $todo && ! isset( Plugin::languages()->secondary()[ $todo ] ) ) {
-			return new \WP_Error( 'opentranslate_language', __( 'This is not one of the languages to translate into.', 'opentranslate' ) );
+			return new \WP_Error( 'liberonda_translate_language', __( 'This is not one of the languages to translate into.', 'liberonda-translate' ) );
 		}
 		$type  = $is_term ? 'term' : 'post';
 		$admin = new Admin();
@@ -343,7 +343,7 @@ class Abilities {
 		$lang     = $input['language'];
 		$original = API::get_original( $id, $type );
 		if ( ! $original ) {
-			return new \WP_Error( 'opentranslate_missing', __( 'The original could not be found.', 'opentranslate' ) );
+			return new \WP_Error( 'liberonda_translate_missing', __( 'The original could not be found.', 'liberonda-translate' ) );
 		}
 		if ( ( $original['language'] ?? API::get_default_language() ) === $lang ) {
 			foreach ( array_intersect( array( 'meta', 'texts' ), array_keys( $original ) ) as $field ) {
@@ -381,11 +381,11 @@ class Abilities {
 		$lang   = $input['language'];
 		$fields = array_diff_key( $input, array_flip( array( 'id', 'object_type', 'language' ) ) );
 		if ( ! array_diff_key( $fields, array( 'source_hash' => 1 ) ) ) {
-			return new \WP_Error( 'opentranslate_invalid', 'Nothing to save: send at least one field.' );
+			return new \WP_Error( 'liberonda_translate_invalid', 'Nothing to save: send at least one field.' );
 		}
 		if ( Plugin::get( 'sources' )->is_source( $type ) ) {
 			if ( Plugin::get( 'sources' )->language( $type, $id ) === $lang ) {
-				return new \WP_Error( 'opentranslate_unsupported', 'This is the language of the original. Change it in the plugin it belongs to.' );
+				return new \WP_Error( 'liberonda_translate_unsupported', 'This is the language of the original. Change it in the plugin it belongs to.' );
 			}
 		} elseif ( API::get_default_language() === $lang ) {
 			return $this->save_original( $type, $id, $fields );
@@ -405,18 +405,18 @@ class Abilities {
 	private function save_original( $type, $id, array $fields ) {
 		// Translators can work on a page without being allowed to change its original.
 		if ( ! current_user_can( 'post' === $type ? 'edit_post' : 'edit_term', $id ) ) {
-			return new \WP_Error( 'opentranslate_forbidden', 'You are not allowed to change the original.' );
+			return new \WP_Error( 'liberonda_translate_forbidden', 'You are not allowed to change the original.' );
 		}
 		$wrong = array_intersect( array_keys( $fields ), array( 'sentences', 'meta', 'status' ) );
 		if ( $wrong || ( 'term' === $type && isset( $fields['excerpt'] ) ) ) {
-			return new \WP_Error( 'opentranslate_invalid', 'Not available in the default language: ' . implode( ', ', $wrong ? $wrong : array( 'excerpt' ) ) );
+			return new \WP_Error( 'liberonda_translate_invalid', 'Not available in the default language: ' . implode( ', ', $wrong ? $wrong : array( 'excerpt' ) ) );
 		}
 		$original = API::get_original( $id, $type );
 		if ( ! empty( $fields['source_hash'] ) && $original['source_hash'] !== $fields['source_hash'] ) {
-			return new \WP_Error( 'opentranslate_conflict', __( 'The original has changed since it was read. Read it again. Nothing was saved.', 'opentranslate' ) );
+			return new \WP_Error( 'liberonda_translate_conflict', __( 'The original has changed since it was read. Read it again. Nothing was saved.', 'liberonda-translate' ) );
 		}
 		if ( isset( $fields['content'] ) && Linked::has_builder( $type, $id ) ) {
-			return new \WP_Error( 'opentranslate_builder', 'This page is made with a page builder. Change its original there.' );
+			return new \WP_Error( 'liberonda_translate_builder', 'This page is made with a page builder. Change its original there.' );
 		}
 		$names = 'post' === $type
 			? array(

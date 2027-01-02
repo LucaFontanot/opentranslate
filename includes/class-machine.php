@@ -2,10 +2,10 @@
 /**
  * Machine translation.
  *
- * @package OpenTranslate
+ * @package Liberonda\Translate
  */
 
-namespace OpenTranslate;
+namespace Liberonda\Translate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -39,7 +39,7 @@ class Machine {
 	public function providers() {
 		$list = array(
 			'wordpress' => array(
-				'label'  => __( 'WordPress AI (Settings > Connectors)', 'opentranslate' ),
+				'label'  => __( 'WordPress AI (Settings > Connectors)', 'liberonda-translate' ),
 				'fields' => array(),
 				'batch'  => 25,
 				'size'   => 8000,
@@ -60,7 +60,7 @@ class Machine {
 				'batch'  => 20,
 			),
 			'openai'    => array(
-				'label'  => __( 'OpenAI-compatible service or local model (Ollama)', 'opentranslate' ),
+				'label'  => __( 'OpenAI-compatible service or local model (Ollama)', 'liberonda-translate' ),
 				'fields' => array( 'url', 'key', 'model' ),
 				'batch'  => 25,
 				'size'   => 8000,
@@ -75,7 +75,7 @@ class Machine {
 		 *
 		 * @param array[] $list Providers.
 		 */
-		$list = (array) apply_filters( 'opentranslate_providers', $list );
+		$list = (array) apply_filters( 'liberonda_translate_providers', $list );
 		foreach ( $list as $key => $provider ) {
 			$list[ $key ] = wp_parse_args(
 				$provider,
@@ -101,22 +101,22 @@ class Machine {
 	}
 
 	/**
-	 * Reads a credential. A constant such as OPENTRANSLATE_DEEPL_KEY wins over the database.
+	 * Reads a credential. A constant such as LIBERONDA_TRANSLATE_DEEPL_KEY wins over the database.
 	 *
 	 * @param string $provider Provider.
 	 * @param string $field    Field.
 	 * @return string
 	 */
 	public function credential( $provider, $field ) {
-		$constant = strtoupper( "OPENTRANSLATE_{$provider}_{$field}" );
+		$constant = strtoupper( "LIBERONDA_TRANSLATE_{$provider}_{$field}" );
 		if ( defined( $constant ) ) {
 			return (string) constant( $constant );
 		}
-		if ( 'url' === $field && is_multisite() && defined( strtoupper( "OPENTRANSLATE_{$provider}_KEY" ) ) ) {
+		if ( 'url' === $field && is_multisite() && defined( strtoupper( "LIBERONDA_TRANSLATE_{$provider}_KEY" ) ) ) {
 			// The key belongs to the network. The administrator of one site must not choose where it is sent.
 			return '';
 		}
-		$all = (array) get_option( 'opentranslate_credentials', array() );
+		$all = (array) get_option( 'liberonda_translate_credentials', array() );
 		return (string) ( $all[ $provider ][ $field ] ?? '' );
 	}
 
@@ -134,13 +134,13 @@ class Machine {
 		$target    = $languages->get( $lang );
 		$source    = $languages->get( '' === $from ? $languages->default_code() : $from );
 		if ( ! $target || ! $source || $lang === $source['code'] ) {
-			return new \WP_Error( 'opentranslate_language', __( 'Unknown target language.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_language', __( 'Unknown target language.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		$this->error = null;
 		$memory      = Plugin::get( 'memory' );
 		if ( ! $memory->is_filed() ) {
 			// Nothing is bought twice, nor bought and then lost.
-			return new \WP_Error( 'opentranslate_busy', __( 'The translation memory is being updated. Try again shortly.', 'opentranslate' ), array( 'status' => 503 ) );
+			return new \WP_Error( 'liberonda_translate_busy', __( 'The translation memory is being updated. Try again shortly.', 'liberonda-translate' ), array( 'status' => 503 ) );
 		}
 		$known  = $memory->find( $lang, $texts, $from );
 		$result = array();
@@ -158,7 +158,7 @@ class Machine {
 		}
 		$provider = $this->provider();
 		if ( ! $provider ) {
-			return new \WP_Error( 'opentranslate_provider', __( 'Choose a machine translation service in the settings first.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_provider', __( 'Choose a machine translation service in the settings first.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		$config = $this->providers()[ $provider ];
 		$done   = array();
@@ -190,7 +190,7 @@ class Machine {
 			return $this->error;
 		}
 		if ( $lost && ! $this->error ) {
-			$this->error = new \WP_Error( 'opentranslate_by_hand', __( 'Some sentences have to be translated by hand: the service did not keep their tags, placeholders or shortcodes.', 'opentranslate' ) );
+			$this->error = new \WP_Error( 'liberonda_translate_by_hand', __( 'Some sentences have to be translated by hand: the service did not keep their tags, placeholders or shortcodes.', 'liberonda-translate' ) );
 		}
 		foreach ( $texts as $key => $text ) {
 			$hash = Segmenter::hash( $text );
@@ -229,7 +229,7 @@ class Machine {
 			return new \WP_Error( $reply->get_error_code(), $this->redact( $reply->get_error_message(), $provider ), array( 'status' => $data['status'] ?? 502 ) );
 		}
 		if ( ! is_array( $reply ) || count( $reply ) !== count( $texts ) ) {
-			return new \WP_Error( 'opentranslate_reply', __( 'The translation service returned an unusable answer. Try again or choose another service or model.', 'opentranslate' ), array( 'status' => 502 ) );
+			return new \WP_Error( 'liberonda_translate_reply', __( 'The translation service returned an unusable answer. Try again or choose another service or model.', 'liberonda-translate' ), array( 'status' => 502 ) );
 		}
 		return array_values( $reply );
 	}
@@ -458,7 +458,7 @@ class Machine {
 	private function request( $url, array $body, array $headers = array(), $provider = '' ) {
 		// On a network, the administrator of one site must not reach the internal addresses of the server.
 		// An address set in wp-config.php comes from the owner of the network.
-		$is_trusted = ! is_multisite() || ( '' !== $provider && defined( strtoupper( "OPENTRANSLATE_{$provider}_URL" ) ) );
+		$is_trusted = ! is_multisite() || ( '' !== $provider && defined( strtoupper( "LIBERONDA_TRANSLATE_{$provider}_URL" ) ) );
 
 		$send     = $is_trusted ? 'wp_remote_post' : 'wp_safe_remote_post';
 		$response = $send(
@@ -471,19 +471,19 @@ class Machine {
 			)
 		);
 		if ( is_wp_error( $response ) ) {
-			return new \WP_Error( 'opentranslate_network', $response->get_error_message(), array( 'status' => 502 ) );
+			return new \WP_Error( 'liberonda_translate_network', $response->get_error_message(), array( 'status' => 502 ) );
 		}
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		$data = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( $code < 200 || $code > 299 || ! is_array( $data ) ) {
 			$detail = is_array( $data ) ? ( $data['message'] ?? $data['error']['message'] ?? $data['error'] ?? '' ) : '';
 			if ( 429 === $code || 456 === $code ) {
-				$detail = 429 === $code ? __( 'Too many requests: wait a little and try again.', 'opentranslate' ) : __( 'The quota of your account is used up.', 'opentranslate' );
+				$detail = 429 === $code ? __( 'Too many requests: wait a little and try again.', 'liberonda-translate' ) : __( 'The quota of your account is used up.', 'liberonda-translate' );
 			}
 			/* translators: 1: HTTP status code, 2: message from the service. */
-			$message = sprintf( __( 'The translation service answered with an error (%1$d). %2$s', 'opentranslate' ), $code, is_string( $detail ) ? sanitize_text_field( $detail ) : '' );
+			$message = sprintf( __( 'The translation service answered with an error (%1$d). %2$s', 'liberonda-translate' ), $code, is_string( $detail ) ? sanitize_text_field( $detail ) : '' );
 			return new \WP_Error(
-				'opentranslate_service',
+				'liberonda_translate_service',
 				trim( $message ),
 				array(
 					'status' => 502,
@@ -603,7 +603,7 @@ class Machine {
 	private function call_libre( array $texts, array $source, array $target ) {
 		$url = $this->credential( 'libre', 'url' );
 		if ( '' === $url ) {
-			return new \WP_Error( 'opentranslate_url', __( 'Enter the address of your LibreTranslate server.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_url', __( 'Enter the address of your LibreTranslate server.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		$code = static function ( $locale ) {
 			$own = array(
@@ -691,7 +691,7 @@ class Machine {
 		$url   = untrailingslashit( $this->credential( 'openai', 'url' ) );
 		$model = $this->credential( 'openai', 'model' );
 		if ( '' === $url || '' === $model ) {
-			return new \WP_Error( 'opentranslate_url', __( 'Enter the address and the model of the service.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_url', __( 'Enter the address and the model of the service.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		$url = preg_match( '~/chat/completions$~', $url ) ? $url : $url . '/chat/completions';
 		$key = $this->credential( 'openai', 'key' );
@@ -738,7 +738,7 @@ class Machine {
 	 */
 	private function call_wordpress( array $texts, array $source, array $target ) {
 		if ( ! function_exists( 'wp_ai_client_prompt' ) || ! function_exists( 'wp_supports_ai' ) || ! wp_supports_ai() ) {
-			return new \WP_Error( 'opentranslate_ai', __( 'AI is not available on this site.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_ai', __( 'AI is not available on this site.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		$timeout = static function ( $seconds ) {
 			return max( 90, (float) $seconds ); // Core waits 30 seconds, too few for a long text.
@@ -749,7 +749,7 @@ class Machine {
 			->as_json_response( $this->schema() );
 		remove_filter( 'wp_ai_client_default_request_timeout', $timeout, 99 );
 		if ( ! $prompt->is_supported_for_text_generation() ) {
-			return new \WP_Error( 'opentranslate_ai', __( 'Connect an AI service in Settings > Connectors first.', 'opentranslate' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'liberonda_translate_ai', __( 'Connect an AI service in Settings > Connectors first.', 'liberonda-translate' ), array( 'status' => 400 ) );
 		}
 		$reply = $prompt->generate_text();
 		return is_wp_error( $reply ) ? $reply : $this->parse_reply( (string) $reply );
