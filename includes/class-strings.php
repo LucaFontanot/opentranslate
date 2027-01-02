@@ -444,7 +444,7 @@ class Strings {
 		if ( ! in_array( $domain, self::special(), true ) && ! self::is_printf_safe( $original, $text ) ) {
 			return null;
 		}
-		if ( current_user_can( 'unfiltered_html' ) || ( defined( 'WP_CLI' ) && WP_CLI && ! get_current_user_id() ) ) {
+		if ( Linked::is_trusted() ) {
 			return $text;
 		}
 		if ( false !== strpos( $original, '<' ) ) {
@@ -591,7 +591,10 @@ class Strings {
 			$rows = $this->scan_site();
 		} elseif ( 'theme' === $kind ) {
 			$rows = $this->scan_files( get_theme_root( $name ) . '/' . $name );
-		} elseif ( 'plugin' === $kind ) {
+		} elseif ( 'plugin' === $kind && 0 === validate_plugin( $name ) ) {
+			// Files of another plugin are only read. WordPress has no function for the folder of all
+			// plugins, and reads it from this constant too. validate_plugin() refuses any name that
+			// leaves it or is not an installed plugin.
 			$path = WP_PLUGIN_DIR . '/' . $name;
 			$rows = $this->scan_files( '.' === dirname( $name ) ? $path : dirname( $path ) );
 		} else {

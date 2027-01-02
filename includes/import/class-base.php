@@ -9,6 +9,7 @@ namespace Liberonda\Translate\Import;
 
 use Liberonda\Translate\Install;
 use Liberonda\Translate\Languages;
+use Liberonda\Translate\Linked;
 use Liberonda\Translate\Plugin;
 
 defined( 'ABSPATH' ) || exit;
@@ -362,6 +363,13 @@ abstract class Base {
 			return false;
 		}
 		if ( ! $dry_run ) {
+			// The other plugin stored what its own users wrote. Who imports may not be allowed all of it.
+			foreach ( array( 'title', 'content', 'excerpt' ) as $field ) {
+				if ( isset( $fields[ $field ] ) ) {
+					$fields[ $field ] = Linked::clean_value( (string) $fields[ $field ] );
+				}
+			}
+			$meta = (array) Linked::clean_value( $meta );
 			// Meta goes first: if the process stops here, the next run does this object again.
 			foreach ( $meta as $key => $value ) {
 				$versions->set_meta( $type, $id, $lang, $key, $value );

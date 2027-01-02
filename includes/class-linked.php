@@ -385,7 +385,7 @@ class Linked {
 		}
 		if ( $linked ) {
 			if ( $version && 'free' === $version->mode ) {
-				$map = $this->fill( $lang, $source, $map );
+				$map = $this->fill( $lang, $source, (array) self::clean_value( $map ) );
 			}
 			$fields += $this->compile(
 				$type,
@@ -439,13 +439,19 @@ class Linked {
 			return new \WP_Error( 'liberonda_translate_missing', __( 'The original could not be found.', 'liberonda-translate' ), array( 'status' => 404 ) );
 		}
 		$fields = array_intersect_key( $copy, array_flip( array( 'title', 'content', 'excerpt', 'mode', 'segments', 'status' ) ) );
+		// The copy can be the work of someone who may write more than who brings it back.
+		foreach ( array( 'title', 'content', 'excerpt' ) as $field ) {
+			if ( isset( $fields[ $field ] ) ) {
+				$fields[ $field ] = self::clean_value( (string) $fields[ $field ] );
+			}
+		}
 		// Copies do not hold the custom fields, so what is known about those stays as it is now.
 		$is_meta = static function ( $key ) {
 			return 0 === strpos( $key, 'meta:' );
 		};
 		$current = $this->old_map( $type, $id, $lang );
 		$map     = array_filter( $current, $is_meta, ARRAY_FILTER_USE_KEY );
-		foreach ( (array) json_decode( (string) ( $copy['segments'] ?? '' ), true ) as $key => $entry ) {
+		foreach ( (array) self::clean_value( (array) json_decode( (string) ( $copy['segments'] ?? '' ), true ) ) as $key => $entry ) {
 			if ( ! $is_meta( $key ) ) {
 				$map[ $key ] = $entry;
 			}
@@ -820,8 +826,42 @@ class Linked {
 	 * @return string
 	 */
 	public function clean( $text ) {
-		$text    = trim( wp_check_invalid_utf8( $text ) );
-		$trusted = ! API::is_forced() && ( current_user_can( 'unfiltered_html' ) || ( defined( 'WP_CLI' ) && WP_CLI && ! get_current_user_id() ) );
-		return $trusted ? $text : wp_kses_post( $text );
+		$text = trim( wp_check_invalid_utf8( $text ) );
+		return self::is_trusted() ? $text : wp_kses_post( $text );
+	}
+
+	/**
+	 * Whether the markup written now is kept as it is. As in WordPress, that depends on who writes it,
+	 * and it is decided when the text is saved. WP-CLI without a user is the owner of the server.
+	 *
+	 * @return bool
+	 */
+	public static function is_trusted() {
+		return ! API::is_forced() && ( current_user_can( 'unfiltered_html' ) || ( defined( 'WP_CLI' ) && WP_CLI && ! get_current_user_id() ) );
+	}
+
+	/**
+	 * Removes markup the current user may not publish from a value that can be a list, or JSON such as
+	 * the data of a page builder. Nothing else of it changes.
+	 *
+	 * @param mixed $value Value.
+	 * @return mixed
+	 */
+	public static function clean_value( $value ) {
+		if ( self::is_trusted() ) {
+			return $value;
+		}
+		if ( is_array( $value ) ) {
+			return array_map( array( self::class, 'clean_value' ), $value );
+		}
+		if ( ! is_string( $value ) ) {
+			return $value;
+		}
+		$data = '' !== $value && ( '[' === $value[0] || '{' === $value[0] ) ? json_decode( $value, true ) : null;
+		if ( is_array( $data ) ) {
+			$clean = self::clean_value( $data );
+			return $clean === $data ? $value : wp_json_encode( $clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		}
+		return false === strpos( $value, '<' ) ? $value : wp_kses_post( $value );
 	}
 }

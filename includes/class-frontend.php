@@ -152,14 +152,18 @@ class Frontend {
 		if ( ! $version ) {
 			return false;
 		}
+		// Versions are sanitised when they are saved, by what their author may write (Linked::is_trusted()),
+		// as WordPress does with posts. Titles and excerpts are short texts and are filtered again here.
+		// The content is not: this runs before blocks, shortcodes and embeds, and wp_kses_post() would
+		// remove the frames and scripts that an administrator is allowed to put in a page.
 		if ( '' !== $version->title ) {
-			$post->post_title = $version->title;
+			$post->post_title = wp_kses_post( $version->title );
 		}
 		if ( '' !== $version->content ) {
 			$post->post_content = $version->content;
 		}
 		if ( '' !== $version->excerpt ) {
-			$post->post_excerpt = $version->excerpt;
+			$post->post_excerpt = wp_kses_post( $version->excerpt );
 		}
 		return true;
 	}
@@ -245,7 +249,7 @@ class Frontend {
 			return $title;
 		}
 		$version = Plugin::versions()->published( 'post', $id, Plugin::languages()->current() );
-		return $version && '' !== $version->title ? $version->title : $title;
+		return $version && '' !== $version->title ? wp_kses_post( $version->title ) : $title;
 	}
 
 	/**
@@ -342,10 +346,10 @@ class Frontend {
 		if ( $version ) {
 			$term = clone $term;
 			if ( '' !== $version->title ) {
-				$term->name = $version->title;
+				$term->name = wp_kses_post( $version->title );
 			}
 			if ( '' !== $version->content ) {
-				$term->description = $version->content;
+				$term->description = wp_kses_post( $version->content );
 			}
 		}
 		return $term;
@@ -366,7 +370,7 @@ class Frontend {
 		$stored       = $version ? \WP_Term::get_instance( $id, $taxonomy ) : null;
 		if ( $stored instanceof \WP_Term ) {
 			$this->saving = $stored;
-			if ( $data['name'] === $version->title ) {
+			if ( wp_kses_post( $version->title ) === $data['name'] ) {
 				$data['name'] = $stored->name;
 			}
 		}
@@ -389,7 +393,7 @@ class Frontend {
 		if ( $version && '' !== $version->content ) {
 			$where = array(
 				'term_taxonomy_id' => $tt_id,
-				'description'      => $version->content,
+				'description'      => wp_kses_post( $version->content ),
 			);
 			$wpdb->update( $wpdb->term_taxonomy, array( 'description' => $stored->description ), $where ); // phpcs:ignore WordPress.DB
 		}

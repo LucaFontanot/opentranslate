@@ -402,6 +402,12 @@ class Editing {
 		}
 		$sent = $this->sent;
 		if ( null === $sent ) {
+			// A form of the editor. WordPress has checked its nonce already, and it is checked again
+			// before what it sent is stored.
+			$nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
+			if ( ! wp_verify_nonce( $nonce, 'update-post_' . $id ) || ! current_user_can( 'edit_post', $id ) ) {
+				return $this->restore( $data, $original );
+			}
 			$sent = array(
 				// Meta boxes of the block editor are posted without the text.
 				'title'   => isset( $_POST['post_title'] ), // phpcs:ignore WordPress.Security.NonceVerification
@@ -700,6 +706,8 @@ class Editing {
 		if ( null !== $check || ! $this->is_target( $id ) || ! Plugin::versions()->is_translatable_meta( $key ) ) {
 			return $check;
 		}
+		// WordPress does not filter custom fields, and themes print some of them as they are.
+		$value    = Linked::clean_value( $value );
 		$original = $this->raw(
 			static function () use ( $id, $key ) {
 				return get_post_meta( $id, $key, true );
