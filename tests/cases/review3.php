@@ -146,6 +146,16 @@ $as( 'rev_author', static function () {
 	}
 	Liberonda_Translate_Test::same( '{"settings":{},"list":[],"text":"<b>x</b>"}', Liberonda\Translate\Linked::clean_value( ' {"settings":{}, "list":[], "text":"<b>x</b>"}' ), 'JSON is written again, objects stay objects' );
 	Liberonda_Translate_Test::same( '[gallery ids="1"]', Liberonda\Translate\Linked::clean_value( '[gallery ids="1"]' ), 'a shortcode is not JSON' );
+	// Removing a tag must not uncover JSON.
+	foreach ( array( '<x>{"a":"' . $escaped . '"}', '[<x>"' . $escaped . '"]', '<x><y></y>"' . $escaped . '"' ) as $json ) {
+		$kept = Liberonda\Translate\Linked::clean_value( $json );
+		$read = var_export( array( $kept, json_decode( $kept, true ) ), true );
+		Liberonda_Translate_Test::ok( false === stripos( $read, '<script' ) && false === stripos( $kept, 'u003cscript' ), "no script is left behind a tag: $json" );
+	}
+	foreach ( array( '<<x>x>{"a":"' . $escaped . '"}' ) as $json ) {
+		$kept = Liberonda\Translate\Linked::clean_value( $json );
+		Liberonda_Translate_Test::same( null, json_decode( $kept ), 'what is left of two tags is not JSON' );
+	}
 	// What cannot be read or written as it is read elsewhere.
 	foreach ( array(
 		'a number too large' => '{"n":1e999,"a":"' . $escaped . '"}',

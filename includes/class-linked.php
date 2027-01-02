@@ -893,7 +893,7 @@ class Linked {
 		// Whoever reads JSON skips leading space and resolves escapes such as \u003c, so look inside.
 		$start = substr( ltrim( $value ), 0, 1 );
 		if ( '[' !== $start && '{' !== $start && '"' !== $start ) {
-			return self::clean_text( $value );
+			return self::clean_plain( $value );
 		}
 		// Objects stay objects, or an empty one would come back as a list. Some keys only fit in a list.
 		$data = json_decode( $value );
@@ -901,13 +901,25 @@ class Linked {
 			$data = json_decode( $value, true );
 		}
 		if ( JSON_ERROR_SYNTAX === json_last_error() ) {
-			return self::clean_text( $value ); // Text such as "[gallery]", not JSON.
+			return self::clean_plain( $value ); // Text such as "[gallery]", not JSON.
 		}
 		if ( JSON_ERROR_NONE !== json_last_error() ) {
 			return '';
 		}
 		$clean = wp_json_encode( self::clean_value( $data ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 		return false === $clean ? '' : $clean;
+	}
+
+	/**
+	 * Filters a string that is not JSON. Removing a tag can leave JSON behind, as in "<x>{...}", so what
+	 * changed is looked at again.
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	private static function clean_plain( $text ) {
+		$clean = self::clean_text( $text );
+		return $clean === $text ? $text : self::clean_value( $clean );
 	}
 
 	/**
