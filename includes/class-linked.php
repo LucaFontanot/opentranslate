@@ -854,13 +854,23 @@ class Linked {
 		if ( is_array( $value ) ) {
 			return array_map( array( self::class, 'clean_value' ), $value );
 		}
+		if ( is_object( $value ) ) {
+			$copy = clone $value;
+			foreach ( get_object_vars( $copy ) as $name => $item ) {
+				$copy->$name = self::clean_value( $item );
+			}
+			return $copy;
+		}
 		if ( ! is_string( $value ) ) {
 			return $value;
 		}
-		$data = '' !== $value && ( '[' === $value[0] || '{' === $value[0] ) ? json_decode( $value, true ) : null;
-		if ( is_array( $data ) ) {
-			$clean = self::clean_value( $data );
-			return $clean === $data ? $value : wp_json_encode( $clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		// Whoever reads JSON skips leading space and resolves escapes such as \u003c, so look inside.
+		// Objects stay objects, or an empty one would come back as a list.
+		$start = substr( ltrim( $value ), 0, 1 );
+		$data  = '[' === $start || '{' === $start || '"' === $start ? json_decode( $value ) : null;
+		if ( is_array( $data ) || is_object( $data ) || is_string( $data ) ) {
+			$clean = wp_json_encode( self::clean_value( $data ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+			return wp_json_encode( $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) === $clean ? $value : $clean;
 		}
 		return false === strpos( $value, '<' ) ? $value : wp_kses_post( $value );
 	}

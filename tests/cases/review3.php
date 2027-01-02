@@ -137,6 +137,18 @@ $clean( $id, 'importer' );
 update_option( 'liberonda_translate_settings', $before );
 do_action( 'liberonda_translate_reset_meta' );
 
+/* JSON is read as whoever uses it reads it. */
+$as( 'rev_author', static function () {
+	$escaped = '\\u003cscript>alert(1)\\u003c/script>';
+	foreach ( array( " [\"$escaped\"]", "\n{\"a\":{\"b\":\"$escaped\"}}", "\"$escaped\"" ) as $json ) {
+		$decoded = wp_json_encode( json_decode( Liberonda\Translate\Linked::clean_value( $json ) ), JSON_UNESCAPED_SLASHES );
+		Liberonda_Translate_Test::lacks( '<script', $decoded, 'no script hides in JSON ' . trim( substr( $json, 0, 3 ) ) );
+	}
+	$same = ' {"settings":{},"list":[],"text":"<b>x</b>"}';
+	Liberonda_Translate_Test::same( $same, Liberonda\Translate\Linked::clean_value( $same ), 'clean JSON stays byte for byte' );
+	Liberonda_Translate_Test::same( '{"settings":{},"text":"x"}', Liberonda\Translate\Linked::clean_value( '{"settings":{},"text":"x<script></script>"}' ), 'an empty object stays one' );
+} );
+
 /* Short texts are escaped when they are printed, whoever stored them. */
 $id = $new();
 $v->save( 'post', $id, 'it', array( 'title' => "Titolo <em>uno</em>$bad", 'content' => '<p>x</p>', 'excerpt' => "Riassunto$bad", 'status' => 'publish' ) );
