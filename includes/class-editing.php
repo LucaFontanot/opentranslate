@@ -530,7 +530,7 @@ class Editing {
 		set_transient( $this->autosave_key(), $text, DAY_IN_SECONDS );
 		return add_query_arg(
 			array(
-				'preview'    => 'true',
+				'preview'                     => 'true',
 				'liberonda_translate_preview' => '1',
 			),
 			Plugin::languages()->in(

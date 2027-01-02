@@ -144,9 +144,21 @@ $as( 'rev_author', static function () {
 		$decoded = wp_json_encode( json_decode( Liberonda\Translate\Linked::clean_value( $json ) ), JSON_UNESCAPED_SLASHES );
 		Liberonda_Translate_Test::lacks( '<script', $decoded, 'no script hides in JSON ' . trim( substr( $json, 0, 3 ) ) );
 	}
-	$same = ' {"settings":{},"list":[],"text":"<b>x</b>"}';
-	Liberonda_Translate_Test::same( $same, Liberonda\Translate\Linked::clean_value( $same ), 'clean JSON stays byte for byte' );
-	Liberonda_Translate_Test::same( '{"settings":{},"text":"x"}', Liberonda\Translate\Linked::clean_value( '{"settings":{},"text":"x<script></script>"}' ), 'an empty object stays one' );
+	Liberonda_Translate_Test::same( '{"settings":{},"list":[],"text":"<b>x</b>"}', Liberonda\Translate\Linked::clean_value( ' {"settings":{}, "list":[], "text":"<b>x</b>"}' ), 'JSON is written again, objects stay objects' );
+	Liberonda_Translate_Test::same( '[gallery ids="1"]', Liberonda\Translate\Linked::clean_value( '[gallery ids="1"]' ), 'a shortcode is not JSON' );
+	// What cannot be read or written as it is read elsewhere.
+	foreach ( array(
+		'a number too large' => '{"n":1e999,"a":"' . $escaped . '"}',
+		'a key of zero byte' => '{"\u0000k":1,"a":"' . $escaped . '"}',
+		'a key with markup'  => '{"' . $escaped . '":1}',
+		'a key used twice'   => '{"a":"<script>alert(1)</script>","a":"x"}',
+		'a lone surrogate'   => '["\ud800","' . $escaped . '"]',
+		'too deep'           => str_repeat( '[', 600 ) . '"' . $escaped . '"' . str_repeat( ']', 600 ),
+	) as $what => $json ) {
+		$kept = Liberonda\Translate\Linked::clean_value( $json );
+		$read = var_export( array( $kept, json_decode( $kept, true, 1000 ) ), true );
+		Liberonda_Translate_Test::ok( false === stripos( $read, '<script' ) && false === stripos( $kept, 'u003cscript' ), "no script hides behind $what" );
+	}
 } );
 
 /* Short texts are escaped when they are printed, whoever stored them. */

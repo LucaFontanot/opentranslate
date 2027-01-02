@@ -366,7 +366,7 @@ abstract class Base {
 			// The other plugin stored what its own users wrote. Who imports may not be allowed all of it.
 			foreach ( array( 'title', 'content', 'excerpt' ) as $field ) {
 				if ( isset( $fields[ $field ] ) ) {
-					$fields[ $field ] = Linked::clean_value( (string) $fields[ $field ] );
+					$fields[ $field ] = Linked::clean_html( (string) $fields[ $field ] );
 				}
 			}
 			$meta = (array) Linked::clean_value( $meta );

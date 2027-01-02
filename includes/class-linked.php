@@ -442,7 +442,7 @@ class Linked {
 		// The copy can be the work of someone who may write more than who brings it back.
 		foreach ( array( 'title', 'content', 'excerpt' ) as $field ) {
 			if ( isset( $fields[ $field ] ) ) {
-				$fields[ $field ] = self::clean_value( (string) $fields[ $field ] );
+				$fields[ $field ] = self::clean_html( (string) $fields[ $field ] );
 			}
 		}
 		// Copies do not hold the custom fields, so what is known about those stays as it is now.
@@ -841,8 +841,22 @@ class Linked {
 	}
 
 	/**
-	 * Removes markup the current user may not publish from a value that can be a list, or JSON such as
-	 * the data of a page builder. Nothing else of it changes.
+	 * Removes from HTML, such as a title or a content, what the current user may not publish.
+	 *
+	 * @param string $html HTML.
+	 * @return string
+	 */
+	public static function clean_html( $html ) {
+		return self::is_trusted() ? $html : wp_kses_post( $html );
+	}
+
+	/**
+	 * Removes markup the current user may not publish from a custom field or another value that can be
+	 * a list, an object, or JSON such as the data of a page builder.
+	 *
+	 * JSON of an untrusted writer is always written again from what was filtered, never kept as it was
+	 * sent: escapes, repeated keys and the like cannot hide anything then. What cannot be read or
+	 * written safely becomes empty.
 	 *
 	 * @param mixed $value Value.
 	 * @return mixed
@@ -852,26 +866,57 @@ class Linked {
 			return $value;
 		}
 		if ( is_array( $value ) ) {
-			return array_map( array( self::class, 'clean_value' ), $value );
+			$clean = array();
+			foreach ( $value as $key => $item ) {
+				$clean[ is_string( $key ) ? self::clean_text( $key ) : $key ] = self::clean_value( $item );
+			}
+			return $clean;
+		}
+		if ( $value instanceof \stdClass ) {
+			$clean = new \stdClass();
+			foreach ( get_object_vars( $value ) as $key => $item ) {
+				$key         = self::clean_text( (string) $key );
+				$clean->$key = self::clean_value( $item );
+			}
+			return $clean;
 		}
 		if ( is_object( $value ) ) {
-			$copy = clone $value;
-			foreach ( get_object_vars( $copy ) as $name => $item ) {
-				$copy->$name = self::clean_value( $item );
+			$clean = clone $value;
+			foreach ( get_object_vars( $clean ) as $key => $item ) {
+				$clean->$key = self::clean_value( $item );
 			}
-			return $copy;
+			return $clean;
 		}
 		if ( ! is_string( $value ) ) {
 			return $value;
 		}
 		// Whoever reads JSON skips leading space and resolves escapes such as \u003c, so look inside.
-		// Objects stay objects, or an empty one would come back as a list.
 		$start = substr( ltrim( $value ), 0, 1 );
-		$data  = '[' === $start || '{' === $start || '"' === $start ? json_decode( $value ) : null;
-		if ( is_array( $data ) || is_object( $data ) || is_string( $data ) ) {
-			$clean = wp_json_encode( self::clean_value( $data ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
-			return wp_json_encode( $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) === $clean ? $value : $clean;
+		if ( '[' !== $start && '{' !== $start && '"' !== $start ) {
+			return self::clean_text( $value );
 		}
-		return false === strpos( $value, '<' ) ? $value : wp_kses_post( $value );
+		// Objects stay objects, or an empty one would come back as a list. Some keys only fit in a list.
+		$data = json_decode( $value );
+		if ( JSON_ERROR_INVALID_PROPERTY_NAME === json_last_error() ) {
+			$data = json_decode( $value, true );
+		}
+		if ( JSON_ERROR_SYNTAX === json_last_error() ) {
+			return self::clean_text( $value ); // Text such as "[gallery]", not JSON.
+		}
+		if ( JSON_ERROR_NONE !== json_last_error() ) {
+			return '';
+		}
+		$clean = wp_json_encode( self::clean_value( $data ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		return false === $clean ? '' : $clean;
+	}
+
+	/**
+	 * Filters a text that may hold markup. A text without any stays as it is.
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	private static function clean_text( $text ) {
+		return false === strpos( $text, '<' ) ? $text : wp_kses_post( $text );
 	}
 }

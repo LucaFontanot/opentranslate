@@ -153,7 +153,7 @@ class Install {
 				'liberonda_translate_translator',
 				'Translator',
 				array(
-					'read'                    => true,
+					'read'                          => true,
 					'liberonda_translate_translate' => true,
 				)
 			);
