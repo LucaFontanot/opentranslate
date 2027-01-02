@@ -475,6 +475,11 @@ Liberonda_Translate_Test::has( '0 of 4 complete (Samples)', $body, 'overview: pr
 foreach ( array( '<script>alert', '<img src=x' ) as $bad ) { Liberonda_Translate_Test::lacks( $bad, $body, "overview: no $bad" ); }
 Liberonda_Translate_Test::lacks( "Hush $u", $screen( 'kind=source:sample', 'trans1' ), 'overview: a translator does not see what he may not translate' );
 Liberonda_Translate_Test::has( "Contact $u", $screen( 'kind=source:sample', 'trans1' ), 'overview: and sees the rest' );
+$count = static function ( $todo ) use ( $sources, $who, $u ) { return $who( 'trans1', static function () use ( $sources, $todo, $u ) { return $sources->find( 'sample', $todo, "Hush $u", 1 ); } ); };
+foreach ( array( '', 'it' ) as $todo ) {
+	$found = $count( $todo );
+	Liberonda_Translate_Test::same( array( 0, array() ), array( $found['total'], $found['items'] ), "a search does not count what a translator may not translate ($todo)" );
+}
 $body = $screen( "kind=source:sample&s=Iscrizione" );
 Liberonda_Translate_Test::same( array( true, false ), array( false !== strpos( $body, "Iscrizione $u" ), false !== strpos( $body, "Contact $u" ) ), 'overview: search' );
 $body = $screen( 'kind=source:sample&s=Contact' );
