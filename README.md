@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LucaFontanot/opentranslate/releases/latest"><img src="https://img.shields.io/github/v/release/LucaFontanot/opentranslate?label=release&color=0c4137" alt="Latest release"></a>
-  <a href="https://github.com/LucaFontanot/opentranslate/actions/workflows/ci.yml"><img src="https://github.com/LucaFontanot/opentranslate/actions/workflows/ci.yml/badge.svg?branch=master" alt="Checks"></a>
+  <a href="https://github.com/LucaFontanot/liberonda-translate/releases/latest"><img src="https://img.shields.io/github/v/release/LucaFontanot/liberonda-translate?label=release&color=0c4137" alt="Latest release"></a>
+  <a href="https://github.com/LucaFontanot/liberonda-translate/actions/workflows/ci.yml"><img src="https://github.com/LucaFontanot/liberonda-translate/actions/workflows/ci.yml/badge.svg?branch=master" alt="Checks"></a>
   <img src="https://img.shields.io/badge/WordPress-6.5%2B-0c4137" alt="WordPress 6.5 or later">
   <img src="https://img.shields.io/badge/PHP-7.4%2B-0c4137" alt="PHP 7.4 or later">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-0c4137" alt="License: GPL 2.0 or later"></a>
@@ -14,7 +14,7 @@
 
 There is no paid version, no limit on languages or pages, and no account to create.
 
-**[Download the latest version](https://github.com/LucaFontanot/opentranslate/releases/latest/download/liberonda-translate.zip)** · [Get started](#get-started) · [Questions](#questions) · [For developers](#for-developers)
+**[Download the latest version](https://github.com/LucaFontanot/liberonda-translate/releases/latest/download/liberonda-translate.zip)** · [Get started](#get-started) · [Questions](#questions) · [For developers](#for-developers)
 
 ## One page, not five copies
 
@@ -83,7 +83,7 @@ On WordPress 6.9 and later, an assistant connected through the [MCP Adapter](htt
 
 You need WordPress 6.5 and PHP 7.4 or later.
 
-1. Download [`liberonda-translate.zip`](https://github.com/LucaFontanot/opentranslate/releases/latest/download/liberonda-translate.zip). In WordPress, go to **Plugins > Add New > Upload Plugin**, choose the file and activate it.
+1. Download [`liberonda-translate.zip`](https://github.com/LucaFontanot/liberonda-translate/releases/latest/download/liberonda-translate.zip). In WordPress, go to **Plugins > Add New > Upload Plugin**, choose the file and activate it.
 2. Check that **Settings > Permalinks** is not set to "Plain".
 3. Open **Translations > Languages** and add your languages. Turn off "Visible to visitors" for a language that is not ready.
 4. Open a page in the editor and use the language tabs, or choose it in **Translations** to work sentence by sentence.
@@ -139,7 +139,7 @@ More answers are in the [user documentation](readme.txt).
 - [Working on the plugin](docs/DEVELOPMENT.md): test site, checks and releases
 - [Design](docs/DESIGN.md): how it works and why
 
-Found a problem or missing something? [Open an issue](https://github.com/LucaFontanot/opentranslate/issues). Pull requests are welcome.
+Found a problem or missing something? [Open an issue](https://github.com/LucaFontanot/liberonda-translate/issues). Pull requests are welcome.
 
 ## License
 
