@@ -867,6 +867,7 @@
 		const [ list, setList ] = useState( cfg.languages );
 		const [ saved, setSaved ] = useState( cfg.languages );
 		const [ pick, setPick ] = useState( '' );
+		const [ packs, setPacks ] = useState( false );
 		const [ busy, setBusy ] = useState( false );
 		const [ notice, setNotice ] = useNotice();
 		const dirty = JSON.stringify( list ) !== JSON.stringify( saved );
@@ -890,7 +891,7 @@
 		};
 		const save = () => {
 			setBusy( true );
-			api( '/languages', { languages: list } )
+			api( '/languages', { languages: list, packs } )
 				.then( ( data ) => {
 					setList( data.languages );
 					setSaved( data.languages );
@@ -978,8 +979,9 @@
 					],
 					onChange: add,
 				} ),
-				h( Button, { variant: 'primary', isBusy: busy, disabled: busy || ! dirty, onClick: save }, __( 'Save languages', 'liberonda-translate' ) )
+				h( Button, { variant: 'primary', isBusy: busy, disabled: busy || ( ! dirty && ! packs ), onClick: save }, __( 'Save languages', 'liberonda-translate' ) )
 			),
+			cfg.canInstall && h( CheckboxControl, { __nextHasNoMarginBottom: true, label: __( 'Download the WordPress translations from WordPress.org when saving', 'liberonda-translate' ), help: __( 'WordPress contacts api.wordpress.org and downloads.wordpress.org. No content of your site is sent.', 'liberonda-translate' ), checked: packs, onChange: setPacks } ),
 			h( 'p', { className: 'description' }, __( 'Removing a language hides it. Its translations stay in the database and come back if you add the same code again.', 'liberonda-translate' ) ),
 			saved.length > 1 &&
 				h(
@@ -1007,6 +1009,7 @@
 		segments: __( 'sentences', 'liberonda-translate' ),
 		seo: __( 'SEO texts', 'liberonda-translate' ),
 		strings: __( 'site texts', 'liberonda-translate' ),
+		strings_refused: __( 'site texts refused because of their markup or placeholders', 'liberonda-translate' ),
 		slug_only_drafts: __( 'drafts with a translated address only', 'liberonda-translate' ),
 		skipped: __( 'already translated here, left as they are', 'liberonda-translate' ),
 		no_original: __( 'without an original, not imported', 'liberonda-translate' ),
@@ -1017,6 +1020,9 @@
 		type_not_translatable: __( 'of types that are not translated, not imported', 'liberonda-translate' ),
 		errors: __( 'errors', 'liberonda-translate' ),
 	};
+
+	/** Counts that mean that something was left behind. */
+	const importLosses = [ 'no_original', 'seo_without_version', 'strings_refused', 'strings_unplaced', 'media_skipped', 'type_not_translatable', 'errors' ];
 
 	function Import( { source } ) {
 		const [ state, setState ] = useState( '' );
@@ -1033,7 +1039,8 @@
 					Object.keys( step.counts ).forEach( ( key ) => ( counts[ key ] = ( counts[ key ] || 0 ) + step.counts[ key ] ) );
 					step.notes.forEach( ( note ) => all.add( note ) );
 					const text = Object.keys( importCounts ).filter( ( key ) => counts[ key ] ).map( ( key ) => counts[ key ] + ' ' + importCounts[ key ] ).join( '; ' ) || __( 'nothing to import', 'liberonda-translate' );
-					setState( ( dry ? __( 'Found', 'liberonda-translate' ) : __( 'Imported', 'liberonda-translate' ) ) + ': ' + text );
+					const done = importLosses.some( ( key ) => counts[ key ] ) ? __( 'Imported, but not everything', 'liberonda-translate' ) : __( 'Imported', 'liberonda-translate' );
+					setState( ( dry ? __( 'Found', 'liberonda-translate' ) : done ) + ': ' + text );
 					if ( step.done ) {
 						break;
 					}

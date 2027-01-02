@@ -203,6 +203,11 @@ class Cli {
 			}
 			$offset = $step['next'];
 		} while ( ! $step['done'] );
+		$losses = array_flip( array( 'no_original', 'seo_without_version', 'strings_refused', 'strings_unplaced', 'media_skipped', 'type_not_translatable', 'errors' ) );
+		if ( array_filter( array_intersect_key( $total, $losses ) ) ) {
+			\WP_CLI::warning( 'Not everything was imported: ' . wp_json_encode( $total ) );
+			return;
+		}
 		\WP_CLI::success( wp_json_encode( $total ) );
 	}
 }

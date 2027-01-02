@@ -420,7 +420,8 @@ class Rest_Api {
 				}
 			}
 		}
-		if ( current_user_can( 'install_languages' ) ) {
+		// WordPress.org is contacted only when the person asked for it on the screen.
+		if ( ! empty( $r['packs'] ) && current_user_can( 'install_languages' ) ) {
 			foreach ( $languages->install_packs() as $name ) {
 				/* translators: %s: language name. */
 				$notes[] = sprintf( __( 'WordPress has no language pack for %s, or it could not be downloaded.', 'liberonda-translate' ), $name );

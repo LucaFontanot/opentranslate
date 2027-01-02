@@ -116,7 +116,7 @@ The plugin works without any translation service. It can contact the services be
 
 = WordPress.org language packs =
 
-When an administrator saves the language list, WordPress downloads the official translation of WordPress for each listed language that is not installed yet. The request goes to api.wordpress.org with your WordPress version, and the files come from downloads.wordpress.org. No content of your site is sent.
+Only when an administrator ticks "Download the WordPress translations from WordPress.org" and saves the language list, WordPress downloads the official translation of WordPress for each listed language that is not installed yet. The request goes to api.wordpress.org with your WordPress version, and the files come from downloads.wordpress.org. No content of your site is sent.
 
 [Privacy policy](https://wordpress.org/about/privacy/)
 
